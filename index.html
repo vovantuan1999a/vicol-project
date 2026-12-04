@@ -612,6 +612,10 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
 
 /* ---------- world-model evaluation tables ---------- */
 .wme-tabs { display: flex; justify-content: center; margin-top: 1.1rem; }
+@media (max-width: 560px) {
+  .wme-tabs .seg { display: grid; grid-template-columns: minmax(0, 1fr); width: min(100%, 18rem); border-radius: 1.15rem; }
+  .wme-tabs .seg button { text-align: center; }
+}
 .wme-panel .tablewrap { margin-top: 1rem; }
 .wmtbl th, .wmtbl td { padding: 0.5rem 0.7rem; }
 .wmtbl .v2 { border-left: 1px solid var(--line); }
@@ -632,9 +636,9 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
       <div class="corr"><sup>*</sup>Corresponding author: <span class="email">Tuan.Vo@mbzuai.ac.ae</span></div>
     </div>
     <div class="links">
-      <a class="btn" id="arxiv-link" href="#bibtex-title" aria-disabled="true">
+      <a class="btn primary" id="arxiv-link" href="https://arxiv.org/abs/2612.05956" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 12 4l8 16"/><path d="M7.5 13h9"/></svg>
-        <span>arXiv (soon)</span>
+        <span>arXiv</span>
       </a>
       <a class="btn" href="#overview">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>
@@ -737,12 +741,12 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
     </div>
     <p class="caption">Each column is one real-robot episode. Top: what the camera recorded. Bottom: what the frozen world model predicted from the robot's actions, restarting from a recorded frame for every chunk of actions. <span class="speed">1.5&times; speed</span></p>
     <details class="more" id="wm-eval">
-      <summary>Show the world-model evaluation on Cosmos, Wan2.2 and the real robot</summary>
+      <summary>Show the world-model evaluation on Cosmos-Predict2-2B, Wan2.2-TI2V-5B and the real robot</summary>
       <p class="caption"><b>Action conditioning predicts the most faithful future on both backbones and on the real robot, from the canonical view and under novel views.</b> All three generators start from the same observation and instruction. Joint and Ours also receive the demonstrated actions, and each generator continues from its own predictions.</p>
       <div class="wme-tabs">
       <div class="seg" role="tablist" aria-label="World-model evaluation" id="wm-eval-tabs">
-        <button type="button" role="tab" id="wmt-cosmos" aria-controls="wme-cosmos" aria-selected="true" data-k="cosmos">Cosmos</button>
-        <button type="button" role="tab" id="wmt-wan" aria-controls="wme-wan" aria-selected="false" data-k="wan">Wan2.2</button>
+        <button type="button" role="tab" id="wmt-cosmos" aria-controls="wme-cosmos" aria-selected="true" data-k="cosmos">Cosmos-Predict2-2B</button>
+        <button type="button" role="tab" id="wmt-wan" aria-controls="wme-wan" aria-selected="false" data-k="wan">Wan2.2-TI2V-5B</button>
         <button type="button" role="tab" id="wmt-real" aria-controls="wme-real" aria-selected="false" data-k="real">Real robot</button>
       </div>
       </div>
