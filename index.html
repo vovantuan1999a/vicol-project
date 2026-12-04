@@ -487,6 +487,8 @@ body { font-size: 1.03rem; }
 .nw { white-space: nowrap; }
 .hero .authors { justify-items: center; margin-top: 1.6rem; }
 .hero .authors .names { justify-content: center; }
+.authors .corr { color: var(--ink-3); font-size: 0.92rem; }
+.authors .corr sup { margin-right: 2px; }
 .hero .links { justify-content: center; margin-top: 1.5rem; }
 
 .teaser { padding-top: clamp(2.25rem, 5vw, 3.25rem); }
@@ -625,9 +627,9 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
     <h1>The Camera Changes the Image, <em>Not&nbsp;the&nbsp;Physics</em></h1>
     <p class="subtitle">Learning Robot Policies from <span class="nw">View-Independent</span> Consequences</p>
     <div class="authors">
-      <div class="names"><span>Tuan Van Vo<sup>1</sup></span><span>Anamika J H<sup>1</sup></span><span>Ian Reid<sup>1</sup></span></div>
+      <div class="names"><span>Tuan Van Vo<sup>1,*</sup></span><span>Anamika J H<sup>1</sup></span><span>Ian Reid<sup>1</sup></span></div>
       <div class="aff"><sup>1</sup>Mohamed bin Zayed University of Artificial Intelligence</div>
-      <div class="email">Tuan.Vo@mbzuai.ac.ae</div>
+      <div class="corr"><sup>*</sup>Corresponding author: <span class="email">Tuan.Vo@mbzuai.ac.ae</span></div>
     </div>
     <div class="links">
       <a class="btn" id="arxiv-link" href="#bibtex-title" aria-disabled="true">
@@ -942,7 +944,7 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
   title   = {The Camera Changes the Image, Not the Physics:
              Learning Robot Policies from View-Independent Consequences},
   author  = {Vo, Tuan Van and {Anamika J H} and Reid, Ian},
-  journal = {arXiv preprint},
+  journal = {arXiv preprint arXiv:2612.05956},
   year    = {2026}
 }</code></pre>
       <button type="button" class="btn small" id="copy-bib">
@@ -967,7 +969,7 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
   /* Fill these in once the links exist. The arXiv button, the BibTeX entry,
      the Code button and a YouTube link under the video update by themselves. */
   const CONFIG = {
-    arxivId: '',   // for example '2612.01234'
+    arxivId: '2612.05956',
     codeUrl: '',   // for example 'https://github.com/USER/REPO'
     youtubeId: ''  // for example 'abcdEFGhijk'
   };
