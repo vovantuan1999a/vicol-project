@@ -1,0 +1,1842 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ViCoL · The Camera Changes the Image, Not the Physics</title>
+<meta name="description" content="ViCoL trains robot policies on the consequences of their actions, which a video world model predicts and which are the same from every camera. Results on 24 RoboCasa tasks and a real Franka robot.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Camera Changes the Image, Not the Physics">
+<meta property="og:description" content="ViCoL trains robot policies on the consequences of their actions, which a video world model predicts and which are the same from every camera. Results on 24 RoboCasa tasks and a real Franka robot.">
+<meta property="og:image" content="https://vovantuan1999a.github.io/vicol-project/static/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://vovantuan1999a.github.io/vicol-project/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The Camera Changes the Image, Not the Physics">
+<meta name="twitter:description" content="ViCoL trains robot policies on the consequences of their actions, which a video world model predicts and which are the same from every camera. Results on 24 RoboCasa tasks and a real Franka robot.">
+<meta name="twitter:image" content="https://vovantuan1999a.github.io/vicol-project/static/og.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' rx='6' fill='%23643e8d'/%3E%3Ccircle cx='12' cy='12' r='6.2' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap">
+<style>
+/* Layout: a white "paper" page in the video's palette. A 42rem reading column sits inside a 74rem
+   media column, so figures and robot footage run wider than the text. One deliberate light theme,
+   because every paper figure and slide clip is drawn on white. */
+:root {
+  color-scheme: light;
+  --paper: #ffffff;
+  --wash: #f6f5f9;
+  --wash-2: #eeecf3;
+  --line: #e4e1ea;
+  --line-2: #cdc9d4;
+  --ink: #17151c;
+  --ink-2: #47434e;
+  --ink-3: #6a6673;
+  --vicol: #643e8d;
+  --vicol-deep: #4f2f72;
+  --vicol-wash: #f2edf8;
+  --base: #8e949c;
+  --ok: #1c7a43;
+  --ok-wash: #e7f4ec;
+  --bad: #b3261e;
+  --bad-wash: #fbeceb;
+  --focus: #643e8d;
+  --tip-bg: #17151c;
+  --tip-fg: #ffffff;
+  --font-display: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --read: 42rem;
+  --media: 74rem;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 30;
+  background: var(--paper);
+}
+img, video { max-width: 100%; display: block; }
+a { color: var(--vicol); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { color: var(--vicol-deep); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+strong { color: var(--ink); font-weight: 600; }
+sub { font-size: 0.72em; line-height: 0; }
+
+.wrap {
+  max-width: var(--media);
+  margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (min-width: 720px) {
+  .wrap {
+    padding-left: max(32px, env(safe-area-inset-left, 0px));
+    padding-right: max(32px, env(safe-area-inset-right, 0px));
+  }
+}
+.read { max-width: var(--read); }
+.read > * + * { margin-top: 1rem; }
+.read p { margin: 0; color: var(--ink-2); }
+.read p + p { margin-top: 0.9rem; }
+
+/* ---------- top navigation ---------- */
+.topnav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 25;
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: saturate(1.5) blur(12px);
+  backdrop-filter: saturate(1.5) blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.topnav .wrap { display: flex; align-items: center; gap: 1.25rem; min-height: 3.5rem; }
+.brand {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  font-weight: 650; font-size: 1rem; letter-spacing: 0.01em; color: var(--ink); text-decoration: none; flex: none;
+}
+.brand svg { width: 22px; height: 22px; }
+.navlinks {
+  display: flex; gap: 0.15rem; overflow-x: auto; scrollbar-width: none; flex: 1 1 auto; min-width: 0;
+  mask-image: linear-gradient(90deg, #000 85%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+}
+@media (min-width: 1100px) { .navlinks { mask-image: none; -webkit-mask-image: none; } }
+.navlinks::-webkit-scrollbar { display: none; }
+.navlinks a {
+  flex: none; color: var(--ink-3); text-decoration: none; font-size: 0.875rem; font-weight: 500;
+  padding: 0.35rem 0.6rem; border-radius: 999px; white-space: nowrap;
+}
+.navlinks a:hover { color: var(--ink); background: var(--wash); }
+.navlinks a[aria-current] { color: var(--vicol); background: var(--vicol-wash); }
+.navpaper { flex: none; }
+@media (max-width: 560px) { .topnav .navpaper { display: none; } }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  font: 500 0.9375rem/1 var(--font-body);
+  color: var(--ink); background: var(--paper);
+  border: 1px solid var(--line-2); border-radius: 999px;
+  padding: 0.62rem 1rem; text-decoration: none; cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.btn svg { width: 17px; height: 17px; flex: none; }
+.btn:hover { background: var(--wash); border-color: var(--ink-3); color: var(--ink); }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.btn.primary:hover { background: var(--vicol-deep); border-color: var(--vicol-deep); color: var(--paper); }
+.btn.small { font-size: 0.8125rem; padding: 0.45rem 0.8rem; }
+.btn[aria-disabled="true"] { color: var(--ink-3); border-style: dashed; cursor: default; }
+.btn[aria-disabled="true"]:hover { background: var(--paper); border-color: var(--line-2); color: var(--ink-3); }
+
+/* ---------- hero ---------- */
+.hero { padding-block: clamp(2.5rem, 6vw, 4.75rem) 0; }
+.kicker {
+  margin: 0 0 1.1rem; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--vicol);
+}
+.hero h1 {
+  font-family: var(--font-display); font-weight: 500; font-optical-sizing: auto;
+  font-size: clamp(2.35rem, 5.6vw, 4.35rem); line-height: 1.02; letter-spacing: -0.015em;
+  margin: 0; max-width: 18em; text-wrap: balance; color: var(--ink);
+}
+.hero h1 em { font-style: italic; color: var(--vicol); }
+.subtitle {
+  font-family: var(--font-display); font-size: clamp(1.2rem, 2.2vw, 1.55rem); line-height: 1.3;
+  color: var(--ink-2); margin: 1rem 0 0; max-width: 34ch; text-wrap: balance;
+}
+.authors { margin-top: 1.75rem; display: grid; gap: 0.3rem; }
+.authors .names { display: flex; flex-wrap: wrap; gap: 0.15rem 1.4rem; font-size: 1.08rem; font-weight: 500; color: var(--ink); }
+.authors .names sup { color: var(--ink-3); font-weight: 400; margin-left: 1px; }
+.authors .aff { color: var(--ink-3); font-size: 0.95rem; }
+.authors .aff sup { margin-right: 2px; }
+.email { font-family: var(--font-mono); font-size: 0.86rem; color: var(--ink-2); user-select: all; }
+.links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.6rem; }
+
+.triptych { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(0.5rem, 1.4vw, 1.25rem); margin-top: clamp(2rem, 4vw, 3rem); }
+.triptych figure { margin: 0; min-width: 0; }
+.triptych .label { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.6rem; font-size: 0.9rem; color: var(--ink-2); }
+.triptych .label b { font-weight: 600; color: var(--ink); }
+.triptych .label span { color: var(--ink-3); font-size: 0.82rem; }
+@media (max-width: 560px) { .triptych .label { flex-direction: column; gap: 0; font-size: 0.78rem; } .triptych .label span { display: none; } }
+
+/* viewfinder corners: the camera motif, used on footage only */
+.vf { position: relative; border-radius: var(--radius); overflow: hidden; background: var(--wash-2); }
+.vf video, .vf img { width: 100%; height: auto; }
+.vf::before, .vf::after {
+  content: ""; position: absolute; width: 22px; height: 22px; pointer-events: none; z-index: 2;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+}
+.vf::before { top: 10px; left: 10px; border-right: 0; border-bottom: 0; border-top-left-radius: 4px; }
+.vf::after { bottom: 10px; right: 10px; border-left: 0; border-top: 0; border-bottom-right-radius: 4px; }
+@media (max-width: 560px) { .vf::before, .vf::after { width: 14px; height: 14px; } .vf::before { top: 6px; left: 6px; } .vf::after { bottom: 6px; right: 6px; } }
+
+.caption { color: var(--ink-3); font-size: 0.9rem; line-height: 1.55; margin: 0.9rem 0 0; max-width: 62rem; }
+.caption b { color: var(--ink-2); font-weight: 600; }
+
+/* ---------- TL;DR and stats ---------- */
+.tldr { padding-block: clamp(2.75rem, 6vw, 4.5rem) 0; }
+.lead {
+  font-family: var(--font-display); font-size: clamp(1.3rem, 2.4vw, 1.72rem); line-height: 1.4;
+  color: var(--ink); margin: 0; max-width: 46rem; text-wrap: pretty;
+}
+.lead em { color: var(--vicol); font-style: italic; }
+.stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 2.25rem;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+.stat { padding: 1.2rem 1.2rem 1.25rem 0; min-width: 0; }
+.stat + .stat { padding-left: 1.2rem; border-left: 1px solid var(--line); }
+.stat .k { font-size: 0.76rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.stat .v { font-size: clamp(1.75rem, 3.2vw, 2.4rem); font-weight: 600; letter-spacing: -0.02em; color: var(--ink); margin-top: 0.35rem; line-height: 1.1; }
+.stat .d { font-size: 0.9rem; color: var(--ink-2); margin-top: 0.35rem; }
+.stat .d b { color: var(--vicol); font-weight: 600; }
+@media (max-width: 860px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat:nth-child(3) { padding-left: 0; border-left: 0; }
+  .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
+}
+
+/* ---------- sections ---------- */
+section.block { padding-block: clamp(3.5rem, 8vw, 6.5rem) 0; }
+section.band { background: var(--wash); margin-top: clamp(3.5rem, 8vw, 6.5rem); padding-block: clamp(3rem, 7vw, 5.5rem); }
+section.band + section.block { padding-top: clamp(3rem, 7vw, 5.5rem); }
+.eyebrow { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.9rem; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--vicol); }
+.eyebrow .rq { font-family: var(--font-mono); letter-spacing: 0.02em; background: var(--vicol-wash); color: var(--vicol-deep); padding: 0.12rem 0.45rem; border-radius: 6px; text-transform: none; font-weight: 500; }
+h2 {
+  font-family: var(--font-display); font-weight: 500; font-size: clamp(1.75rem, 3.4vw, 2.6rem); line-height: 1.12;
+  letter-spacing: -0.01em; margin: 0; max-width: 30ch; text-wrap: balance; color: var(--ink);
+}
+h3 { font-size: 1.08rem; font-weight: 600; margin: 0; color: var(--ink); letter-spacing: -0.005em; }
+.sub-block { margin-top: clamp(2.5rem, 5vw, 4rem); }
+.media { margin-top: clamp(1.75rem, 3.5vw, 2.5rem); }
+.claim { font-weight: 600; color: var(--ink); }
+.answer {
+  margin-top: clamp(2rem, 4vw, 3rem); display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1rem; align-items: baseline;
+  max-width: 50rem; padding: 1.15rem 1.3rem; border-radius: var(--radius); background: var(--vicol-wash);
+}
+.answer .tag { font-family: var(--font-mono); font-size: 0.8rem; color: var(--vicol-deep); font-weight: 500; }
+.answer p { margin: 0; font-family: var(--font-display); font-size: clamp(1.15rem, 2vw, 1.4rem); line-height: 1.35; color: var(--ink); }
+
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: start; }
+@media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+
+.remedies { list-style: none; margin: 1.25rem 0 0; padding: 0; border-top: 1px solid var(--line-2); }
+.remedies li { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: 0.25rem 1.25rem; padding: 0.8rem 0; border-bottom: 1px solid var(--line); }
+.remedies b { color: var(--ink); font-weight: 600; font-size: 0.98rem; }
+.remedies span { color: var(--ink-3); font-size: 0.95rem; line-height: 1.5; }
+@media (max-width: 560px) { .remedies li { grid-template-columns: minmax(0, 1fr); } }
+.read .punch { margin-top: 1.5rem; font-family: var(--font-display); font-size: 1.3rem; line-height: 1.35; color: var(--ink); max-width: 34rem; }
+
+/* figure plates from the paper */
+.plate { margin: 0; }
+.plate .sheet { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(0.6rem, 1.6vw, 1.25rem); }
+.band .plate .sheet { border-color: var(--line); }
+.plate img { width: 100%; height: auto; }
+.plate figcaption { color: var(--ink-3); font-size: 0.9rem; line-height: 1.55; margin-top: 0.85rem; max-width: 62rem; }
+.plate figcaption b { color: var(--ink-2); font-weight: 600; }
+.plate .figno { font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink-2); margin-right: 0.35rem; }
+
+.clip { margin: 0; }
+.clip .sheet { border-radius: var(--radius); overflow: hidden; background: var(--paper); border: 1px solid var(--line); }
+.clip .sheet video { width: 100%; height: auto; }
+
+/* ---------- segmented controls ---------- */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.25rem; background: var(--wash-2); border-radius: 1.4rem; }
+.band .seg { background: var(--paper); border: 1px solid var(--line); }
+.seg button {
+  font: 500 0.875rem/1.2 var(--font-body); color: var(--ink-2); background: transparent; border: 0;
+  padding: 0.5rem 0.9rem; border-radius: 1.15rem; cursor: pointer; white-space: nowrap;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 2px rgba(23, 21, 28, 0.1), 0 0 0 1px rgba(23, 21, 28, 0.06); }
+.band .seg button[aria-selected="true"] { background: var(--ink); color: var(--paper); box-shadow: none; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
+.controls .ctl { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.controls .ctl > span { font-size: 0.76rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+
+/* ---------- world-model viewer ---------- */
+.wm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); gap: clamp(1.5rem, 4vw, 3rem); align-items: start; margin-top: 1.5rem; }
+@media (max-width: 980px) { .wm { grid-template-columns: minmax(0, 1fr); } }
+.wm-view { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: ". cols" "rows vid"; gap: 0.6rem 0.9rem; max-width: 46rem; }
+.wm-cols { grid-area: cols; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.wm-cols div, .wm-rows div { font-size: 0.95rem; font-weight: 600; color: var(--ink); line-height: 1.25; }
+.wm-cols small, .wm-rows small { display: block; font-weight: 400; font-size: 0.8rem; color: var(--ink-3); font-style: italic; margin-top: 0.15rem; }
+.wm-cols .novel { color: var(--vicol); }
+.wm-rows { grid-area: rows; display: flex; flex-direction: column; }
+.wm-rows div { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: right; }
+.wm-rows .pred { color: var(--vicol); }
+.wm-vid { grid-area: vid; position: relative; border-radius: var(--radius); overflow: hidden; background: var(--wash-2); }
+.wm-vid video { width: 100%; height: auto; }
+.wm-vid::before, .wm-vid::after { content: ""; position: absolute; background: var(--paper); z-index: 2; pointer-events: none; }
+.wm-vid::before { left: calc(50% - 2px); top: 0; bottom: 0; width: 4px; }
+.wm-vid::after { top: calc(50% - 2px); left: 0; right: 0; height: 4px; }
+@media (max-width: 560px) {
+  .wm-view { grid-template-columns: 1.6rem minmax(0, 1fr); gap: 0.45rem 0.45rem; }
+  .wm-rows div { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; align-items: center; font-size: 0.8rem; }
+  .wm-rows small, .wm-cols small { display: none; }
+  .wm-cols div { font-size: 0.82rem; }
+}
+.instr { font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.5; color: var(--ink-2); background: var(--wash); border-radius: 8px; padding: 0.6rem 0.75rem; }
+.band .instr { background: var(--paper); border: 1px solid var(--line); }
+.side h3 + p, .side p + p { margin-top: 0.6rem; }
+.side p { margin: 0; color: var(--ink-2); font-size: 0.98rem; }
+.side .instr { margin-top: 0.9rem; }
+
+/* tables */
+.tablewrap { overflow-x: auto; margin-top: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.55rem 0.8rem; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+thead th { font-weight: 600; color: var(--ink-2); font-size: 0.8rem; background: var(--wash); }
+thead tr.grp th { text-align: center; border-bottom: 1px solid var(--line); }
+tbody tr:last-child td { border-bottom: 0; }
+td.best { font-weight: 700; color: var(--ink); }
+td .gain { color: var(--vicol); font-weight: 600; font-size: 0.82rem; margin-left: 0.3rem; }
+tr.ours td { background: var(--vicol-wash); }
+tr.sect td { background: var(--paper); color: var(--ink-3); font-style: italic; font-size: 0.82rem; padding-top: 0.75rem; }
+.venue { color: var(--ink-3); }
+details.more { margin-top: 1.25rem; }
+details.more summary { cursor: pointer; color: var(--vicol); font-weight: 500; font-size: 0.95rem; width: fit-content; }
+details.more summary:hover { color: var(--vicol-deep); }
+
+/* ---------- method stepper ---------- */
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-top: 1.75rem; }
+.steps button {
+  text-align: left; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.75rem 0.9rem 0.85rem;
+  cursor: pointer; font: inherit; color: var(--ink-2); position: relative; overflow: hidden; min-width: 0;
+}
+.steps button .n { display: block; font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-3); }
+.steps button .t { display: block; font-weight: 600; color: var(--ink); font-size: 0.95rem; margin-top: 0.15rem; line-height: 1.3; }
+.steps button .bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--vicol); }
+.steps button[aria-selected="true"] { border-color: var(--vicol); box-shadow: inset 0 0 0 1px var(--vicol); }
+.steps button[aria-selected="true"] .n { color: var(--vicol); }
+@media (max-width: 720px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.step-stage { margin-top: 0.9rem; }
+.step-text { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 0.5rem 2rem; margin-top: 1.25rem; max-width: 60rem; }
+.step-text h3 { font-family: var(--font-display); font-weight: 500; font-size: 1.45rem; line-height: 1.2; }
+.step-text p { margin: 0; color: var(--ink-2); }
+@media (max-width: 720px) { .step-text { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- robot explorer ---------- */
+.explorer { margin-top: 1.75rem; }
+.explorer .stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17.5rem); gap: clamp(1.25rem, 3vw, 2.5rem); margin-top: 1.1rem; align-items: start; }
+@media (max-width: 980px) { .explorer .stage { grid-template-columns: minmax(0, 1fr); } }
+.pairhead { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 0.5rem; }
+.pairhead div { font-size: 0.95rem; font-weight: 600; color: var(--ink-2); text-align: center; }
+.pairhead .ours { color: var(--vicol); }
+.pair { position: relative; }
+.pair::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 2px); width: 4px; background: var(--wash); z-index: 3; }
+.mini { display: grid; gap: 0.7rem; margin-top: 0.9rem; }
+.mini .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem 0.75rem; align-items: center; font-size: 0.88rem; color: var(--ink-2); }
+.mini .track { grid-column: 1 / -1; height: 8px; background: var(--wash-2); border-radius: 999px; overflow: hidden; }
+.mini .fill { height: 100%; border-radius: 999px; transition: width 0.45s ease; }
+.mini .fill.base { background: var(--base); }
+.mini .fill.ours { background: var(--vicol); }
+.mini .val { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.mini .val.ours { color: var(--ink); }
+.side .note { font-size: 0.86rem; color: var(--ink-3); margin-top: 0.9rem; }
+
+/* ---------- charts ---------- */
+.chart-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; font-size: 0.88rem; color: var(--ink-2); margin-top: 1.25rem; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 0.45rem; }
+.chart-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.chart-legend i.dot { border-radius: 50%; }
+.chart-legend i.ring { border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 2px var(--base); }
+.chart-legend i.dash { width: 18px; height: 0; border-radius: 0; border-top: 1.5px dashed #a9a4b2; }
+.small-multiples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 2.5vw, 2rem); margin-top: 1rem; }
+@media (max-width: 860px) { .small-multiples { grid-template-columns: minmax(0, 1fr); } }
+.panel h3 { font-size: 0.98rem; }
+.panel .q { font-family: var(--font-mono); font-size: 0.74rem; line-height: 1.45; color: var(--ink-3); margin-top: 0.25rem; min-height: 2.2em; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+svg.chart text { font-family: var(--font-body); }
+svg.chart .tick { fill: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg.chart .axis-title { fill: var(--ink-2); font-size: 11.5px; font-weight: 500; }
+svg.chart .grid { stroke: #ecebf0; stroke-width: 1; }
+svg.chart .baseline { stroke: var(--line-2); stroke-width: 1; }
+svg.chart .val { fill: var(--ink-2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+svg.chart .val.ours { fill: var(--ink); font-weight: 650; }
+svg.chart .xlab { fill: var(--ink-2); font-size: 11.5px; }
+svg.chart .lab { fill: var(--ink); font-size: 12px; font-weight: 600; }
+svg.chart .lab2 { fill: var(--ink-3); font-size: 11px; }
+svg.chart .hit { fill: transparent; cursor: default; }
+svg.chart .hit:focus { outline: none; }
+svg.chart .hit:focus-visible { stroke: var(--focus); stroke-width: 2; }
+svg.chart .mark { transition: opacity 0.15s ease; }
+svg.chart.hovering .mark { opacity: 0.45; }
+svg.chart.hovering .mark.on { opacity: 1; }
+svg.chart.pickable { cursor: pointer; }
+svg.chart .bar.base { fill: var(--base); }
+svg.chart .bar.ours { fill: var(--vicol); }
+svg.chart .pt.ours { fill: var(--vicol); stroke: var(--paper); stroke-width: 2; }
+svg.chart .pt.base { fill: var(--base); stroke: var(--paper); stroke-width: 2; }
+svg.chart .pt.prior { fill: var(--paper); stroke: var(--base); stroke-width: 1.75; }
+svg.chart .arrow { stroke: var(--vicol); stroke-width: 1.6; fill: none; }
+svg.chart .arrowhead { fill: var(--vicol); }
+svg.chart .diag { stroke: #a9a4b2; stroke-width: 1.25; stroke-dasharray: 5 4; fill: none; }
+svg.chart .diag-label { fill: var(--ink-3); font-size: 11px; font-style: italic; }
+svg.chart .lab, svg.chart .lab2, svg.chart .diag-label, svg.chart .val { paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+svg.chart .ring { fill: none; stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
+.panel { display: flex; flex-direction: column; min-width: 0; }
+.panel .plot { margin-top: auto; padding-top: 0.5rem; }
+.chart-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.9rem 0.9rem 0.6rem; }
+@media (prefers-reduced-motion: reduce) { .mini .fill, svg.chart .mark { transition: none; } }
+.tip {
+  position: fixed; z-index: 50; pointer-events: none; background: var(--paper); color: var(--ink);
+  border: 1px solid var(--line-2); font-size: 0.82rem; line-height: 1.45; padding: 0.55rem 0.7rem 0.6rem; border-radius: 8px;
+  max-width: 17rem; box-shadow: 0 8px 24px rgba(23, 21, 28, 0.14);
+}
+.tip .tt { font-weight: 600; color: var(--ink); margin-bottom: 0.3rem; }
+.tip .row { display: flex; align-items: baseline; gap: 0.5rem; }
+.tip .key { flex: none; align-self: center; width: 12px; height: 3px; border-radius: 2px; }
+.tip .key.base { background: var(--base); }
+.tip .key.ours { background: var(--vicol); }
+.tip .tv { font-weight: 650; font-size: 0.95rem; font-variant-numeric: tabular-nums; min-width: 2.7em; }
+.tip .tn { color: var(--ink-3); }
+.tip .tf { margin-top: 0.35rem; padding-top: 0.35rem; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 0.78rem; }
+
+/* ---------- galleries ---------- */
+.gallery-head { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 0.45rem; }
+.gallery-head div { font-size: 0.85rem; font-weight: 600; color: var(--ink-2); text-align: center; line-height: 1.25; min-width: 0; }
+.gallery-head small { display: block; font-weight: 400; color: var(--ink-3); font-size: 0.76rem; }
+.gallery-head .novel { color: var(--vicol); }
+.gallery-head .shaking { color: #8a3b62; }
+.gal { position: relative; }
+.gal::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: linear-gradient(90deg, transparent calc(25% - 2px), var(--paper) calc(25% - 2px), var(--paper) calc(25% + 2px), transparent calc(25% + 2px), transparent calc(50% - 2px), var(--paper) calc(50% - 2px), var(--paper) calc(50% + 2px), transparent calc(50% + 2px), transparent calc(75% - 2px), var(--paper) calc(75% - 2px), var(--paper) calc(75% + 2px), transparent calc(75% + 2px)); }
+.band .gal::before { background: linear-gradient(90deg, transparent calc(25% - 2px), var(--wash) calc(25% - 2px), var(--wash) calc(25% + 2px), transparent calc(25% + 2px), transparent calc(50% - 2px), var(--wash) calc(50% - 2px), var(--wash) calc(50% + 2px), transparent calc(50% + 2px), transparent calc(75% - 2px), var(--wash) calc(75% - 2px), var(--wash) calc(75% + 2px), transparent calc(75% + 2px)); }
+.triple-head { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gal.three::before { background: linear-gradient(90deg, transparent calc(33.333% - 2px), var(--paper) calc(33.333% - 2px), var(--paper) calc(33.333% + 2px), transparent calc(33.333% + 2px), transparent calc(66.667% - 2px), var(--paper) calc(66.667% - 2px), var(--paper) calc(66.667% + 2px), transparent calc(66.667% + 2px)); }
+@media (max-width: 560px) { .gallery-head div { font-size: 0.72rem; } .gallery-head small { display: none; } }
+
+/* ---------- full video ---------- */
+.player { margin-top: 1.5rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem); gap: clamp(1rem, 2.5vw, 2rem); align-items: start; }
+@media (max-width: 980px) { .player { grid-template-columns: minmax(0, 1fr); } }
+.player .screen { border-radius: var(--radius); overflow: hidden; background: #0d0c10; aspect-ratio: 16 / 9; }
+.player .screen video, .player .screen iframe { width: 100%; height: 100%; display: block; border: 0; }
+.chapters { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.15rem; }
+.chapters button {
+  width: 100%; display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: 0.5rem; text-align: left; align-items: baseline;
+  background: transparent; border: 0; border-radius: 8px; padding: 0.45rem 0.6rem; cursor: pointer; font: inherit; color: var(--ink-2); font-size: 0.92rem;
+}
+.chapters button:hover { background: var(--wash); color: var(--ink); }
+.chapters button[aria-current="true"] { background: var(--vicol-wash); color: var(--ink); }
+.chapters .ts { font-family: var(--font-mono); font-size: 0.8rem; color: var(--vicol); }
+.chapters-title { font-size: 0.76rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 0.5rem 0.6rem; }
+
+/* ---------- abstract ---------- */
+.abstract p { font-size: 1.02rem; }
+
+/* ---------- bibtex ---------- */
+.bib { position: relative; margin-top: 1.25rem; max-width: 52rem; }
+.bib pre {
+  margin: 0; overflow-x: auto; background: var(--ink); color: #ebe8f1; border-radius: var(--radius);
+  padding: 1.15rem 1.25rem; font: 0.84rem/1.6 var(--font-mono);
+}
+.bib .btn { position: absolute; top: 0.6rem; right: 0.6rem; background: rgba(255, 255, 255, 0.1); color: #ffffff; border-color: rgba(255, 255, 255, 0.25); }
+.bib .btn:hover { background: rgba(255, 255, 255, 0.2); color: #ffffff; border-color: rgba(255, 255, 255, 0.45); }
+
+footer { margin-top: clamp(4rem, 8vw, 6rem); border-top: 1px solid var(--line); padding-block: 2rem 2.5rem; color: var(--ink-3); font-size: 0.88rem; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.75rem; }
+.chip { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; font-weight: 500; padding: 0.2rem 0.55rem; border-radius: 999px; background: var(--wash-2); color: var(--ink-2); }
+.speed { font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-3); }
+
+/* ---------- late overrides and additions ---------- */
+figure.media { margin-top: clamp(1.75rem, 3.5vw, 2.5rem); }
+figure.sub-block { margin-top: clamp(2.5rem, 5vw, 4rem); }
+.nocase { text-transform: none; letter-spacing: 0; }
+h3.subhead { font-family: var(--font-display); font-weight: 500; font-size: clamp(1.35rem, 2.4vw, 1.6rem); line-height: 1.2; letter-spacing: -0.005em; }
+.read h3.subhead + p { margin-top: 0.75rem; }
+.metrics { display: grid; gap: 2rem; }
+.metric h3 { font-size: 1rem; line-height: 1.35; }
+.metric .q { font-size: 0.86rem; color: var(--ink-3); margin: 0.3rem 0 0; line-height: 1.5; }
+.metric .grp { margin: 0.35rem 0 -0.2rem; font-size: 0.76rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.mini .fill.pre { background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--base); }
+@media (max-width: 560px) { .bib pre { padding-top: 3.1rem; } }
+
+/* ---------- short page: one centered column, in the manner of recent award-paper pages ---------- */
+:root { --media: 60rem; --read: 46rem; }
+body { font-size: 1.03rem; }
+
+.hero { text-align: center; padding-block: clamp(2.75rem, 7vw, 5rem) 0; }
+.hero .kicker { margin-bottom: 1rem; }
+.hero h1 { margin-inline: auto; font-size: clamp(2.1rem, 5.1vw, 3.6rem); line-height: 1.05; max-width: 15.5em; }
+.hero .subtitle { margin-inline: auto; max-width: 46rem; }
+.nw { white-space: nowrap; }
+.hero .authors { justify-items: center; margin-top: 1.6rem; }
+.hero .authors .names { justify-content: center; }
+.hero .links { justify-content: center; margin-top: 1.5rem; }
+
+.teaser { padding-top: clamp(2.25rem, 5vw, 3.25rem); }
+.teaser .triptych { margin-top: 0; }
+.teaser .label { justify-content: center; align-items: center; text-align: center; }
+.tagline {
+  font-family: var(--font-display); font-size: clamp(1.25rem, 2.3vw, 1.6rem); line-height: 1.35; color: var(--ink);
+  text-align: center; max-width: 38rem; margin: clamp(1.5rem, 3vw, 2rem) auto 0; text-wrap: balance;
+}
+.tagline em { color: var(--vicol); font-style: italic; }
+
+section.block { padding-block: clamp(3.25rem, 7vw, 5rem) 0; }
+section.block > .wrap > h2 { text-align: center; margin-inline: auto; font-size: clamp(1.6rem, 3vw, 2.15rem); }
+.read { margin: 1.1rem auto 0; }
+.caption { margin-inline: auto; max-width: var(--read); text-align: center; }
+.instr { text-align: center; }
+
+.screen.solo { margin-top: 1.5rem; border-radius: var(--radius); overflow: hidden; background: #0d0c10; aspect-ratio: 16 / 9; }
+.screen.solo video { width: 100%; height: 100%; display: block; }
+
+.wm-solo { max-width: 34rem; margin: 1.75rem auto 0; }
+.wm-solo .controls { justify-content: center; margin-bottom: 1rem; }
+.wm-solo .wm-view { max-width: none; }
+.wm-solo .instr { margin-top: 0.9rem; }
+
+.method-anim video { display: block; width: 100%; height: auto; background: #fff; }
+.method-anim figcaption a { color: var(--vicol); }
+.legend {
+  list-style: none; margin: 0.6rem 0 0; padding: 0;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem 1.1rem;
+  font-size: 0.78rem; line-height: 1.3; color: var(--ink-2);
+}
+.legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
+.legend svg, .legend .dot { width: 0.85rem; height: 0.85rem; flex: none; }
+.legend .dot { display: inline-block; border-radius: 50%; position: relative; }
+.legend .cq { background: #a8d0f4; }
+.legend .dv { background: #f8bcb8; }
+.legend .dv i { position: absolute; inset: 30% 27%; background: repeating-linear-gradient(90deg, #c62828 0 1.3px, transparent 1.3px 3.1px); }
+.legend .ac { background: #d898e8; }
+
+.stages {
+  margin: clamp(1.5rem, 3vw, 2rem) 0 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem clamp(1rem, 2.4vw, 1.75rem);
+}
+.stages button {
+  position: relative; display: block; align-self: start; min-width: 0; margin: 0; text-align: left;
+  font: inherit; color: inherit; background: none; border: 0; border-radius: 0;
+  border-top: 2px solid var(--line-2); padding: 0.8rem 0 0; cursor: pointer;
+}
+.stages .bar {
+  position: absolute; left: 0; right: 0; top: -2px; height: 2px; background: var(--vicol);
+  transform: scaleX(0); transform-origin: left center;
+}
+.stages .n { display: block; font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-3); }
+.stages b { display: block; margin-top: 0.1rem; font-weight: 600; color: var(--ink-2); }
+.stages .d { display: block; margin: 0.4rem 0 0; color: var(--ink-3); font-size: 0.93rem; line-height: 1.55; }
+.stages button[aria-selected="true"] .n { color: var(--vicol); }
+.stages button[aria-selected="true"] b, .stages button:hover b { color: var(--ink); }
+.stages button[aria-selected="true"] .d { color: var(--ink-2); }
+.stages button:focus-visible { outline: 2px solid var(--vicol); outline-offset: 4px; }
+@media (max-width: 860px) { .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .stages { grid-template-columns: minmax(0, 1fr); } }
+
+.explorer { margin-top: clamp(1.5rem, 3vw, 2rem); }
+.explorer .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 16rem); }
+@media (max-width: 860px) { .explorer .stage { grid-template-columns: minmax(0, 1fr); } }
+.explorer .caption { text-align: left; margin-left: 0; }
+
+#simulation .chart-legend { justify-content: center; margin-top: 1.5rem; }
+.small-multiples.two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) { .small-multiples.two-up { grid-template-columns: minmax(0, 1fr); } }
+
+details.more { max-width: var(--read); margin: 1.5rem auto 0; }
+details.more summary { margin-inline: auto; }
+details.more .caption { text-align: left; margin-left: 0; }
+
+.bib { margin: 1.25rem auto 0; max-width: var(--read); }
+
+footer { text-align: center; margin-top: clamp(3.5rem, 7vw, 5rem); }
+footer .wrap { justify-content: center; }
+
+.speed { white-space: nowrap; }
+
+/* ---------- Overview and Abstract cards ---------- */
+.card {
+  background: var(--wash); border: 1px solid var(--line);
+  border-radius: clamp(16px, 2.4vw, 26px); padding: clamp(1rem, 3vw, 2.25rem);
+}
+.card-head { display: flex; align-items: center; gap: 0.8rem; margin-bottom: clamp(0.9rem, 2vw, 1.3rem); }
+section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weight: 600; font-size: clamp(1.6rem, 3vw, 2.15rem); }
+.card .screen.solo { margin-top: 0; }
+.sound {
+  flex: none; width: 2.6rem; height: 2.6rem; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; background: var(--vicol); color: #fff; cursor: pointer;
+}
+.sound:hover { background: var(--vicol-deep); }
+.sound svg { width: 1.3rem; height: 1.3rem; }
+.sound .i-on, .sound.on .i-off { display: none; }
+.sound.on .i-on { display: block; }
+.sound:focus-visible { outline: 2px solid var(--vicol); outline-offset: 3px; border-radius: 50%; }
+
+.chapter-row { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.5rem; margin-top: clamp(0.9rem, 2vw, 1.2rem); }
+.chapter-row button {
+  min-width: 0; min-height: 3.5rem; margin: 0; padding: 0.5rem 0.45rem; border-radius: 10px;
+  border: 2px solid var(--vicol); background: var(--vicol); color: #fff;
+  font: inherit; font-size: 0.88rem; font-weight: 500; line-height: 1.25; text-wrap: balance; cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.chapter-row button:not([aria-current="true"]):hover { background: var(--vicol-deep); border-color: var(--vicol-deep); }
+.chapter-row button[aria-current="true"] { background: var(--paper); color: var(--vicol); }
+.chapter-row button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 10px; }
+@media (max-width: 900px) { .chapter-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .chapter-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .chapter-row button { min-height: 2.9rem; } }
+@media (prefers-reduced-motion: reduce) { .chapter-row button { transition: none; } }
+.card #video-note { margin-top: 1rem; }
+
+.abstract-card .abstract { margin-top: clamp(0.9rem, 2vw, 1.3rem); }
+.abstract-card .abstract p { margin: 0; color: var(--ink-2); font-size: 1.04rem; line-height: 1.75; }
+.abstract-card .abstract p + p { margin-top: 0.9rem; }
+@media (min-width: 640px) { .abstract-card .abstract p { text-align: justify; -webkit-hyphens: auto; hyphens: auto; } }
+
+/* ---------- world-model evaluation tables ---------- */
+.wme-tabs { display: flex; justify-content: center; margin-top: 1.1rem; }
+.wme-panel .tablewrap { margin-top: 1rem; }
+.wmtbl th, .wmtbl td { padding: 0.5rem 0.7rem; }
+.wmtbl .v2 { border-left: 1px solid var(--line); }
+.wmtbl td.ours, .wmtbl thead th.ours { background: var(--vicol-wash); }
+.wmtbl thead th.ours { color: var(--vicol-deep); }
+.wmtbl .dir { margin-left: 0.2rem; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<header class="hero" id="top">
+  <div class="wrap">
+    <p class="kicker">ViCoL &middot; View-independent Consequence Learning</p>
+    <h1>The Camera Changes the Image, <em>Not&nbsp;the&nbsp;Physics</em></h1>
+    <p class="subtitle">Learning Robot Policies from <span class="nw">View-Independent</span> Consequences</p>
+    <div class="authors">
+      <div class="names"><span>Tuan Van Vo<sup>1</sup></span><span>Anamika J H<sup>1</sup></span><span>Ian Reid<sup>1</sup></span></div>
+      <div class="aff"><sup>1</sup>Mohamed bin Zayed University of Artificial Intelligence</div>
+      <div class="email">Tuan.Vo@mbzuai.ac.ae</div>
+    </div>
+    <div class="links">
+      <a class="btn" id="arxiv-link" href="#bibtex-title" aria-disabled="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 12 4l8 16"/><path d="M7.5 13h9"/></svg>
+        <span>arXiv (soon)</span>
+      </a>
+      <a class="btn" href="#overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>
+        Video
+      </a>
+      <a class="btn" id="code-link" href="#" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>
+        Code
+      </a>
+      <a class="btn" href="#citation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v4l-1 2 1 2v4a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v4l1 2-1 2v4a2 2 0 0 1-2 2h-2"/></svg>
+        BibTeX
+      </a>
+    </div>
+  </div>
+</header>
+
+<section class="teaser" aria-label="Teaser">
+  <div class="wrap">
+    <div class="triptych">
+      <figure>
+        <div class="vf"><video class="auto" muted loop playsinline preload="none" width="480" height="600" poster="static/posters/hero_plate.jpg" src="static/videos/hero_plate.mp4" aria-label="ViCoL places a plate in a dish rack while the camera shakes"></video></div>
+        <figcaption class="label"><b>Plate into dish rack</b></figcaption>
+      </figure>
+      <figure>
+        <div class="vf"><video class="auto" muted loop playsinline preload="none" width="480" height="600" poster="static/posters/hero_mug.jpg" src="static/videos/hero_mug.mp4" aria-label="ViCoL places a mug on a mug holder while the camera shakes"></video></div>
+        <figcaption class="label"><b>Mug onto mug holder</b></figcaption>
+      </figure>
+      <figure>
+        <div class="vf"><video class="auto" muted loop playsinline preload="none" width="480" height="600" poster="static/posters/hero_cap.jpg" src="static/videos/hero_cap.mp4" aria-label="ViCoL unscrews a bottle cap while the camera shakes"></video></div>
+        <figcaption class="label"><b>Unscrew bottle cap</b></figcaption>
+      </figure>
+    </div>
+    <p class="tagline">A moving camera changes what a robot policy sees, but not what its actions do to the scene. <em>ViCoL learns from the latter.</em></p>
+    <p class="caption">GR00T N1.6 + ViCoL on a Franka Research 3 while an operator moves the camera during the task. The policy was trained with two fixed camera poses and never saw a moving camera. <span class="speed">4&times; speed</span></p>
+  </div>
+</section>
+
+<section class="block" id="overview" aria-labelledby="overview-title">
+  <div class="wrap">
+    <div class="card">
+      <div class="card-head">
+        <h2 id="overview-title">Overview</h2>
+        <button type="button" class="sound" id="sound-toggle" aria-pressed="false" aria-label="Sound" title="Turn sound on">
+          <svg class="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>
+          <svg class="i-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+        </button>
+      </div>
+      <div class="screen solo">
+        <video id="full-video" controls muted playsinline preload="metadata" poster="static/posters/full.jpg" src="static/videos/vicol_video.mp4" aria-label="Narrated overview of ViCoL"></video>
+      </div>
+      <div class="chapter-row" id="chapters" role="group" aria-label="Video chapters">
+        <button type="button" data-t="0" aria-label="Intro, 0:00" aria-current="true">Intro</button>
+        <button type="button" data-t="10.3" aria-label="The Problem, 0:10">The Problem</button>
+        <button type="button" data-t="32.2" aria-label="Hypothesis, 0:32">Hypothesis</button>
+        <button type="button" data-t="55.3" aria-label="World Model, 0:55">World Model</button>
+        <button type="button" data-t="180.4" aria-label="Method, 3:00">Method</button>
+        <button type="button" data-t="231.8" aria-label="Real-Robot Results, 3:51">Real-Robot Results</button>
+        <button type="button" data-t="404" aria-label="Unseen Objects, 6:44">Unseen Objects</button>
+        <button type="button" data-t="429.2" aria-label="Takeaways, 7:09">Takeaways</button>
+      </div>
+      <p class="caption" id="video-note">Narrated overview, 7 min 46 s. It plays muted, so turn the sound on to hear the narration.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="abstract" aria-labelledby="abstract-title">
+  <div class="wrap">
+    <div class="card abstract-card">
+      <h2 id="abstract-title">Abstract</h2>
+      <div class="abstract">
+        <p>Move the camera away from its training view, and a robot policy often fails, although the task has not changed. The move changes what the policy sees, not what its actions do to the scene. Existing methods treat this failure as a problem of perception. They imitate rendered views, re-render the test image, or align features and actions across views or with 3D geometry, but none judges whether the policy's own action is still correct under a novel view. Our key idea is to judge actions by the <em>consequence of an action</em>, i.e. what it does to the scene, which is the same from every view. Surprisingly, we observe that an action-conditioned video world model trained only on canonical views still predicts this consequence faithfully under novel views, so its predictions can supervise the policy under views the model has never seen.</p>
+        <p>Based on this, we propose <strong>ViCoL</strong> (<strong>Vi</strong>ew-independent <strong>Co</strong>nsequence <strong>L</strong>earning). A Consequence Teacher pools the world model's predictions across cameras into a view-independent consequence, and a Consequence Critic learns to predict it from the state and action alone. The frozen critic then judges each action the policy proposes by its consequence, and the policy learns to produce the demonstrated consequence from the canonical view and from a second training view of the same state. Only the policy runs at test time.</p>
+        <p>On 24 RoboCasa tasks, ViCoL makes Diffusion Policy, &pi;<sub>0</sub> and GR00T N1.6 more robust to novel views than imitation on the same training views, without losing canonical success. ViCoL also outperforms prior approaches built for camera changes under novel views. On a real robot, it raises success several-fold on three challenging multi-step tasks, with a moved camera and while the camera shakes. Beyond camera changes, it also raises success under all seven perturbation types of LIBERO-Plus. Our analysis shows that ViCoL keeps the policy's actions consistent across views. These results suggest that policies become more robust to novel views when they learn what their actions do, not how the scene looks.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="observation" aria-labelledby="obs-title">
+  <div class="wrap">
+    <h2 id="obs-title">Key observation</h2>
+    <div class="read">
+      <p>We post-train a video world model, then freeze it. Given an observation, the instruction and a chunk of robot actions, it predicts the future frames, which show the consequence of those actions. <strong>Surprisingly, we observe that an action-conditioned video world model trained only on canonical views still predicts this consequence faithfully under novel views, so its predictions can supervise the policy under views the model has never seen.</strong></p>
+    </div>
+    <div class="wm-solo">
+      <div class="controls">
+        <div class="seg" role="tablist" aria-label="World-model task" id="wm-tabs">
+          <button type="button" role="tab" aria-selected="true" data-k="plate">Plate</button>
+          <button type="button" role="tab" aria-selected="false" data-k="mug">Mug</button>
+          <button type="button" role="tab" aria-selected="false" data-k="cap">Bottle cap</button>
+        </div>
+      </div>
+      <div class="wm-view">
+        <div class="wm-cols"><div>Training camera</div><div class="novel">Novel camera<small>never seen in training</small></div></div>
+        <div class="wm-rows"><div>Observed</div><div class="pred">Predicted</div></div>
+        <div class="wm-vid"><video id="wm-video" class="auto" muted loop playsinline preload="none" width="724" height="792" poster="static/posters/wm_plate.jpg" src="static/videos/wm_plate.mp4" aria-label="Observed and predicted frames from the training camera and a novel camera"></video></div>
+      </div>
+      <div class="instr" id="wm-instr">&ldquo;pick up the blue plate from the white basket and place it in the dish rack&rdquo;</div>
+    </div>
+    <p class="caption">Each column is one real-robot episode. Top: what the camera recorded. Bottom: what the frozen world model predicted from the robot's actions, restarting from a recorded frame for every chunk of actions. <span class="speed">1.5&times; speed</span></p>
+    <details class="more" id="wm-eval">
+      <summary>Show the world-model evaluation on Cosmos, Wan2.2 and the real robot</summary>
+      <p class="caption"><b>Action conditioning predicts the most faithful future on both backbones and on the real robot, from the canonical view and under novel views.</b> All three generators start from the same observation and instruction. Joint and Ours also receive the demonstrated actions, and each generator continues from its own predictions.</p>
+      <div class="wme-tabs">
+      <div class="seg" role="tablist" aria-label="World-model evaluation" id="wm-eval-tabs">
+        <button type="button" role="tab" id="wmt-cosmos" aria-controls="wme-cosmos" aria-selected="true" data-k="cosmos">Cosmos</button>
+        <button type="button" role="tab" id="wmt-wan" aria-controls="wme-wan" aria-selected="false" data-k="wan">Wan2.2</button>
+        <button type="button" role="tab" id="wmt-real" aria-controls="wme-real" aria-selected="false" data-k="real">Real robot</button>
+      </div>
+      </div>
+      <div class="wme-panel" role="tabpanel" id="wme-cosmos" aria-labelledby="wmt-cosmos" data-k="cosmos">
+        <div class="tablewrap">
+          <table class="wmtbl" aria-label="World-model prediction quality on RoboCasa with the Cosmos-Predict2-2B backbone">
+            <thead>
+              <tr class="grp"><th></th><th colspan="3">Canonical view</th><th colspan="3" class="v2">Random-6D novel view</th></tr>
+              <tr><th>Metric</th><th>Lang.</th><th>Joint</th><th class="ours">Ours</th><th class="v2">Lang.</th><th>Joint</th><th class="ours">Ours</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Motion-weighted MSE <span class="dir" aria-hidden="true">&darr;</span><span class="sr-only"> (lower is better)</span></td><td>0.0732</td><td>0.0693</td><td class="ours best">0.0669</td><td class="v2">0.0810</td><td>0.0747</td><td class="ours best">0.0711</td></tr>
+              <tr><td>LPIPS <span class="dir" aria-hidden="true">&darr;</span><span class="sr-only"> (lower is better)</span></td><td>0.298</td><td>0.235</td><td class="ours best">0.204</td><td class="v2">0.300</td><td>0.244</td><td class="ours best">0.186</td></tr>
+              <tr><td>DINOv2 similarity <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>44.3</td><td>66.5</td><td class="ours best">66.9</td><td class="v2">39.9</td><td>51.5</td><td class="ours best">54.4</td></tr>
+              <tr><td>SSIM <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>61.1</td><td>52.1</td><td class="ours best">63.9</td><td class="v2">64.3</td><td>51.9</td><td class="ours best">65.9</td></tr>
+              <tr><td>IF <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>62.8</td><td>75.6</td><td class="ours best">76.1</td><td class="v2">63.4</td><td>66.9</td><td class="ours best">72.5</td></tr>
+              <tr><td>PA <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>41.9</td><td>66.1</td><td class="ours best">66.7</td><td class="v2">34.1</td><td>48.6</td><td class="ours best">52.1</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="caption">RoboCasa, 24 tasks, ten demonstrations per task replayed from each view. All three generators use the Cosmos-Predict2-2B backbone, and Joint is Cosmos-Policy.</p>
+      </div>
+      <div class="wme-panel" role="tabpanel" id="wme-wan" aria-labelledby="wmt-wan" data-k="wan">
+        <div class="tablewrap">
+          <table class="wmtbl" aria-label="World-model prediction quality on RoboCasa with the Wan2.2-TI2V-5B backbone">
+            <thead>
+              <tr class="grp"><th></th><th colspan="3">Canonical view</th><th colspan="3" class="v2">Random-6D novel view</th></tr>
+              <tr><th>Metric</th><th>Lang.</th><th>Joint</th><th class="ours">Ours</th><th class="v2">Lang.</th><th>Joint</th><th class="ours">Ours</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Motion-weighted MSE <span class="dir" aria-hidden="true">&darr;</span><span class="sr-only"> (lower is better)</span></td><td>0.181</td><td>0.0841</td><td class="ours best">0.0351</td><td class="v2">0.227</td><td>0.0797</td><td class="ours best">0.0716</td></tr>
+              <tr><td>LPIPS <span class="dir" aria-hidden="true">&darr;</span><span class="sr-only"> (lower is better)</span></td><td>0.243</td><td>0.199</td><td class="ours best">0.118</td><td class="v2">0.281</td><td>0.149</td><td class="ours best">0.141</td></tr>
+              <tr><td>DINOv2 similarity <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>54.1</td><td>63.1</td><td class="ours best">66.9</td><td class="v2">49.8</td><td>59.9</td><td class="ours best">61.7</td></tr>
+              <tr><td>SSIM <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>55.3</td><td>64.6</td><td class="ours best">73.1</td><td class="v2">54.6</td><td>68.5</td><td class="ours best">71.6</td></tr>
+              <tr><td>IF <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>53.9</td><td>63.3</td><td class="ours best">78.4</td><td class="v2">51.8</td><td>65.2</td><td class="ours best">71.9</td></tr>
+              <tr><td>PA <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>57.4</td><td>69.0</td><td class="ours best">69.9</td><td class="v2">41.3</td><td>56.1</td><td class="ours best">57.7</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="caption">The same RoboCasa clips on the larger Wan2.2-TI2V-5B backbone. All three generators use this backbone, and Joint is X-WAM.</p>
+      </div>
+      <div class="wme-panel" role="tabpanel" id="wme-real" aria-labelledby="wmt-real" data-k="real">
+        <div class="tablewrap">
+          <table class="wmtbl" aria-label="World-model prediction quality on the real robot with the Cosmos-Predict2-2B backbone">
+            <thead>
+              <tr class="grp"><th></th><th colspan="3">Canonical view</th><th colspan="3" class="v2">Novel view</th></tr>
+              <tr><th>Metric</th><th>Lang.</th><th>Joint</th><th class="ours">Ours</th><th class="v2">Lang.</th><th>Joint</th><th class="ours">Ours</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Motion-weighted MSE <span class="dir" aria-hidden="true">&darr;</span><span class="sr-only"> (lower is better)</span></td><td>0.124</td><td>0.0972</td><td class="ours best">0.0446</td><td class="v2">0.145</td><td>0.115</td><td class="ours best">0.0352</td></tr>
+              <tr><td>LPIPS <span class="dir" aria-hidden="true">&darr;</span><span class="sr-only"> (lower is better)</span></td><td>0.318</td><td>0.275</td><td class="ours best">0.239</td><td class="v2">0.342</td><td>0.295</td><td class="ours best">0.248</td></tr>
+              <tr><td>DINOv2 similarity <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>51.2</td><td>63.4</td><td class="ours best">68.7</td><td class="v2">48.7</td><td>51.8</td><td class="ours best">64.5</td></tr>
+              <tr><td>SSIM <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>54.6</td><td>58.7</td><td class="ours best">61.1</td><td class="v2">53.6</td><td>57.8</td><td class="ours best">61.5</td></tr>
+              <tr><td>IF <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>82.4</td><td>84.4</td><td class="ours best">92.9</td><td class="v2">74.1</td><td>81.3</td><td class="ours best">85.3</td></tr>
+              <tr><td>PA <span class="dir" aria-hidden="true">&uarr;</span><span class="sr-only"> (higher is better)</span></td><td>61.3</td><td>74.4</td><td class="ours best">82.5</td><td class="v2">58.9</td><td>69.8</td><td class="ours best">73.4</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="caption">Three real-robot tasks, 10 trajectories per task and view. All three generators use the Cosmos-Predict2-2B backbone, and Joint is Cosmos-Policy.</p>
+      </div>
+      <p class="caption">Lang.: language-only generation. Joint: joint video and action generation. Ours: our action-conditioned world model. IF (instruction following) and PA (physics alignment) are DreamGen Bench scores, given as a percentage of the recorded video&rsquo;s score. Bold: best per row and view.</p>
+    </details>
+  </div>
+</section>
+
+<section class="block" id="method" aria-labelledby="method-title">
+  <div class="wrap">
+    <h2 id="method-title">Method</h2>
+    <div class="read">
+      <p>ViCoL turns the world model's predictions into a training signal for the policy in three stages, then sets everything but the policy aside.</p>
+    </div>
+    <figure class="plate media method-anim">
+      <div class="sheet">
+        <video id="step-video" muted loop playsinline preload="none" width="1840" height="640" poster="static/posters/method.jpg" src="static/videos/method.mp4" aria-label="Animated method diagram, built up one stage at a time"></video>
+        <ul class="legend" aria-label="Legend">
+          <li><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="#3c78cc" stroke-width="1.6" stroke-linecap="round"><path d="M8 1.5v13M2.4 4.75l11.2 6.5M2.4 11.25l11.2-6.5"/><path d="M6.3 2.6 8 4.2l1.7-1.6M6.3 13.4 8 11.8l1.7 1.6"/></g></svg>Frozen</li>
+          <li><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8.2 1C8.7 3.6 12.6 5.3 12.6 9.6A4.6 4.6 0 0 1 3.4 9.6c0-2.1 1.2-3.5 2.1-4.3.1 1.4.8 2.4 1.6 2.8C7 5.8 7.5 3.4 8.2 1z" fill="#d82024"/><path d="M8 8.4c.3 1.1 1.9 1.9 1.9 3.6a1.9 1.9 0 0 1-3.8 0c0-1.2.9-1.9 1.9-3.6z" fill="#fc9048"/></svg>Trainable</li>
+          <li><span class="dot cq" aria-hidden="true"></span>Consequence</li>
+          <li><span class="dot dv" aria-hidden="true"><i></i></span>Change vector (&Delta;)</li>
+          <li><span class="dot ac" aria-hidden="true"></span>Action</li>
+        </ul>
+      </div>
+      <figcaption>Select a stage to replay it, or <a href="static/images/fig3_pipeline.png" target="_blank" rel="noopener">open the full pipeline figure</a>.</figcaption>
+    </figure>
+    <div class="stages" id="steps" role="tablist" aria-label="Method stages">
+      <button type="button" role="tab" aria-selected="true" aria-controls="step-video"><span class="bar" aria-hidden="true"></span><span class="n">Stage 1</span><b>Consequence Teacher</b><span class="d">The frozen world model predicts the futures of the demonstrated action and an alternative from every camera. The teacher pools the views into one consequence per action.</span></button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="step-video" tabindex="-1"><span class="bar" aria-hidden="true"></span><span class="n">Stage 2</span><b>Consequence Critic</b><span class="d">A policy produces actions, not video. The critic learns to predict the teacher's consequence from the state and an action chunk alone, and is then frozen.</span></button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="step-video" tabindex="-1"><span class="bar" aria-hidden="true"></span><span class="n">Stage 3</span><b>Policy</b><span class="d">The frozen critic maps each proposed action to its consequence. The policy learns to produce the demonstrated consequence from the canonical view and from a second training view.</span></button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="step-video" tabindex="-1"><span class="bar" aria-hidden="true"></span><span class="n">Test time</span><b>Only the policy runs</b><span class="d">The world model, teacher and critic are used only in training, so the robot runs the policy alone, at no extra cost.</span></button>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="real-robot" aria-labelledby="real-title">
+  <div class="wrap">
+    <h2 id="real-title">Real-robot results</h2>
+    <div class="read">
+      <p>A Franka Research 3 arm learns three multi-step tasks from 40 demonstrations each, recorded from two fixed camera poses. We test with the camera at a training pose, moved to a new pose before each episode, or moved by an operator during the task, with 50 trials per condition. With a moved camera, ViCoL raises success from 10&ndash;16% to 38&ndash;54%. With a shaking camera, it raises success from 0&ndash;8% to 26&ndash;40%.</p>
+    </div>
+    <div class="explorer" id="explorer">
+      <div class="controls">
+        <div class="ctl"><span>Task</span>
+          <div class="seg" role="tablist" aria-label="Real-robot task" id="rr-task">
+            <button type="button" role="tab" aria-selected="true" data-k="plate">Plate</button>
+            <button type="button" role="tab" aria-selected="false" data-k="mug">Mug</button>
+            <button type="button" role="tab" aria-selected="false" data-k="cap">Bottle cap</button>
+          </div>
+        </div>
+        <div class="ctl"><span>Camera</span>
+          <div class="seg" role="tablist" aria-label="Camera condition" id="rr-cond">
+            <button type="button" role="tab" aria-selected="false" data-k="canonical">Canonical</button>
+            <button type="button" role="tab" aria-selected="false" data-k="novel">Novel view</button>
+            <button type="button" role="tab" aria-selected="true" data-k="shaking">Shaking camera</button>
+          </div>
+        </div>
+      </div>
+      <div class="stage">
+        <figure class="clip">
+          <div class="pairhead"><div>GR00T N1.6 (imitation)</div><div class="ours">GR00T N1.6 + ViCoL</div></div>
+          <div class="sheet pair"><video id="rr-video" class="auto" muted loop playsinline preload="none" width="1152" height="720" poster="static/posters/rr_plate_shaking.jpg" src="static/videos/rr_plate_shaking.mp4" aria-label="Side-by-side episode of the imitation baseline and ViCoL"></video></div>
+          <figcaption class="caption">One episode per policy, with its outcome marked at the end. <span class="speed">4&times; speed</span></figcaption>
+        </figure>
+        <div class="side">
+          <h3 id="rr-side-title">Plate into dish rack, shaking camera</h3>
+          <div class="instr" id="rr-instr">&ldquo;pick up the blue plate from the white basket and place it in the dish rack&rdquo;</div>
+          <p class="note" style="margin-top:1.1rem;color:var(--ink-2)">Success over 50 trials</p>
+          <div class="mini" id="rr-mini">
+            <div class="row"><span>GR00T N1.6 (imitation)</span><span class="val" id="rr-base">6%</span><div class="track"><div class="fill base" id="rr-base-bar" style="width:6%"></div></div></div>
+            <div class="row"><span>GR00T N1.6 + ViCoL</span><span class="val ours" id="rr-ours">40%</span><div class="track"><div class="fill ours" id="rr-ours-bar" style="width:40%"></div></div></div>
+          </div>
+          <p class="note">Both policies are trained on the same demonstrations.</p>
+        </div>
+      </div>
+    </div>
+    <details class="more">
+      <summary>Show all nine task and camera conditions</summary>
+      <div class="tablewrap">
+        <table aria-label="Real-robot success rates">
+          <thead><tr><th>Task</th><th>Camera</th><th>GR00T N1.6 (imitation)</th><th>+ ViCoL</th></tr></thead>
+          <tbody id="rr-table"></tbody>
+        </table>
+      </div>
+      <p class="caption">Success rate (%) over 50 trials per condition.</p>
+    </details>
+  </div>
+</section>
+
+<section class="block" id="simulation" aria-labelledby="sim-title">
+  <div class="wrap">
+    <h2 id="sim-title">Simulation results</h2>
+    <div class="read">
+      <p>RoboCasa has 24 kitchen tasks, and its Random-6D test moves all external cameras by a random 6-DoF offset in every episode. On all three backbones, ViCoL raises novel-view success over imitation on the same training views without losing canonical success. GR00T N1.6 + ViCoL reaches 60.3%, the highest of all methods we compare, including prior approaches built for camera changes.</p>
+    </div>
+    <div class="chart-legend" aria-hidden="true"><span><i style="background:var(--base)"></i>Imitation fine-tuning</span><span><i style="background:var(--vicol)"></i>+ ViCoL</span></div>
+    <div class="small-multiples two-up" id="sim-bars"></div>
+    <details class="more">
+      <summary>Show the full comparison with prior approaches</summary>
+      <div class="tablewrap">
+        <table aria-label="Comparison with prior approaches and imitation baselines">
+          <thead><tr><th>Policy</th><th>Venue</th><th>Canonical view</th><th>Random-6D novel view</th></tr></thead>
+          <tbody>
+            <tr class="sect"><td colspan="4">Imitation and view-invariant features</td></tr>
+            <tr><td>Diffusion Policy</td><td class="venue">RSS&rsquo;23</td><td>16.3</td><td>7.6</td></tr>
+            <tr><td>ReViWo</td><td class="venue">ICLR&rsquo;25</td><td>22.9</td><td>10.7</td></tr>
+            <tr><td>VILA</td><td class="venue">CVPR&rsquo;26</td><td>23.5</td><td>12.1</td></tr>
+            <tr class="sect"><td colspan="4">Vision-language-action models</td></tr>
+            <tr><td>GR00T N1.6</td><td class="venue">arXiv&rsquo;25</td><td>64.7</td><td>48.3</td></tr>
+            <tr><td>GR00T N1.6 + imitation fine-tuning</td><td class="venue">&ndash;</td><td>70.1</td><td>47.4</td></tr>
+            <tr><td>&pi;<sub>0</sub></td><td class="venue">RSS&rsquo;25</td><td>23.8</td><td>9.3</td></tr>
+            <tr><td>&pi;<sub>0</sub> + imitation fine-tuning</td><td class="venue">&ndash;</td><td>42.0</td><td>14.6</td></tr>
+            <tr class="sect"><td colspan="4">Test-time re-rendering</td></tr>
+            <tr><td>GR00T N1.6 + AnyCamVLA</td><td class="venue">IROS&rsquo;26</td><td>66.8</td><td>53.8</td></tr>
+            <tr><td>&pi;<sub>0</sub> + AnyCamVLA</td><td class="venue">IROS&rsquo;26</td><td>44.2</td><td>15.6</td></tr>
+            <tr class="sect"><td colspan="4">3D-aligned features</td></tr>
+            <tr><td>&pi;<sub>0</sub> + Spatial Forcing</td><td class="venue">ICLR&rsquo;26</td><td>39.0</td><td>15.7</td></tr>
+            <tr><td>GR00T N1.6 + Spatial Forcing</td><td class="venue">ICLR&rsquo;26</td><td>68.7</td><td>49.2</td></tr>
+            <tr class="sect"><td colspan="4">Joint video and action models</td></tr>
+            <tr><td>Cosmos-Policy</td><td class="venue">ICLR&rsquo;26</td><td>58.2</td><td>20.4</td></tr>
+            <tr><td>X-WAM</td><td class="venue">arXiv&rsquo;26</td><td class="best">78.5</td><td>52.1</td></tr>
+            <tr class="sect"><td colspan="4">Imitation of generated videos</td></tr>
+            <tr><td>GR00T N1.6 + DreamGen</td><td class="venue">CoRL&rsquo;25</td><td>69.2</td><td>48.1</td></tr>
+            <tr class="sect"><td colspan="4">Ours</td></tr>
+            <tr class="ours"><td>Diffusion Policy + ViCoL</td><td class="venue">&ndash;</td><td>28.9<span class="gain">+12.6</span></td><td>31.1<span class="gain">+23.5</span></td></tr>
+            <tr class="ours"><td>&pi;<sub>0</sub> + ViCoL</td><td class="venue">&ndash;</td><td>51.7<span class="gain">+9.7</span></td><td>39.2<span class="gain">+24.6</span></td></tr>
+            <tr class="ours"><td>GR00T N1.6 + ViCoL</td><td class="venue">&ndash;</td><td>71.1<span class="gain">+1.0</span></td><td class="best">60.3<span class="gain">+12.9</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">Success rates (%) on 24 RoboCasa tasks, 720 episodes per condition. Purple: change in points over imitation fine-tuning on the same backbone and data. Bold: best per column.</p>
+    </details>
+  </div>
+</section>
+
+<section class="block" id="citation" aria-labelledby="bibtex-title">
+  <div class="wrap">
+    <h2 id="bibtex-title">BibTeX</h2>
+    <div class="bib">
+      <pre><code id="bibtex">@article{vo2026vicol,
+  title   = {The Camera Changes the Image, Not the Physics:
+             Learning Robot Policies from View-Independent Consequences},
+  author  = {Vo, Tuan Van and {Anamika J H} and Reid, Ian},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</code></pre>
+      <button type="button" class="btn small" id="copy-bib">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+        <span>Copy</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Tuan Van Vo, Anamika J H and Ian Reid &middot; Mohamed bin Zayed University of Artificial Intelligence</span>
+    <span>Contact: <span class="email">Tuan.Vo@mbzuai.ac.ae</span></span>
+  </div>
+</footer>
+<script>
+/* ViCoL project page (short version): video players, robot explorer and charts. No dependencies. */
+(() => {
+  'use strict';
+
+  /* Fill these in once the links exist. The arXiv button, the BibTeX entry,
+     the Code button and a YouTube link under the video update by themselves. */
+  const CONFIG = {
+    arxivId: '',   // for example '2612.01234'
+    codeUrl: '',   // for example 'https://github.com/USER/REPO'
+    youtubeId: ''  // for example 'abcdEFGhijk'
+  };
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const SVGNS = 'http://www.w3.org/2000/svg';
+
+  /* ---------------- data, all from the paper ---------------- */
+  const INSTR = {
+    plate: 'pick up the blue plate from the white basket and place it in the dish rack',
+    mug: 'pick up the pink mug from the table and place it in the black mug holder',
+    cap: 'open the bottle by unscrewing the green cap and drop the cap on the table'
+  };
+  const TASK = { plate: 'Plate into dish rack', mug: 'Mug onto mug holder', cap: 'Unscrew bottle cap' };
+  const COND = { canonical: 'Canonical', novel: 'Novel view', shaking: 'Shaking camera' };
+  const COND_LOWER = { canonical: 'canonical camera', novel: 'novel view', shaking: 'shaking camera' };
+  const CONDS = ['canonical', 'novel', 'shaking'];
+  const TASKS = ['plate', 'mug', 'cap'];
+  // Real robot, success over 50 trials: [GR00T N1.6 imitation, GR00T N1.6 + ViCoL]
+  const RR = {
+    plate: { canonical: [46, 66], novel: [16, 54], shaking: [6, 40] },
+    mug: { canonical: [48, 62], novel: [14, 42], shaking: [8, 38] },
+    cap: { canonical: [38, 44], novel: [10, 38], shaking: [0, 26] }
+  };
+  const OBJ = [
+    { title: 'Objects seen in training', q: 'blue plate, empty dish rack', short: 'Seen objects',
+      groups: [['Canonical', 46, 66], ['Novel view', 16, 54]] },
+    { title: 'Objects unseen in training', q: 'new plate color, a rack that holds plates, or both', short: 'Unseen objects',
+      groups: [['Canonical', 34, 58], ['Novel view', 6, 48]] }
+  ];
+  // RoboCasa, 24 tasks: canonical view (c) and Random-6D novel view (v)
+  const SIM = [
+    { n: 'Diffusion Policy (imitation)', c: 16.3, v: 7.6, k: 'base', f: 'dp' },
+    { n: 'ReViWo', c: 22.9, v: 10.7, k: 'prior' },
+    { n: 'VILA', c: 23.5, v: 12.1, k: 'prior' },
+    { n: 'GR00T N1.6 (pretrained)', c: 64.7, v: 48.3, k: 'prior' },
+    { n: 'GR00T N1.6 + imitation fine-tuning', c: 70.1, v: 47.4, k: 'base', f: 'groot' },
+    { n: 'π₀ (pretrained)', c: 23.8, v: 9.3, k: 'prior' },
+    { n: 'π₀ + imitation fine-tuning', c: 42.0, v: 14.6, k: 'base', f: 'pi0' },
+    { n: 'GR00T N1.6 + AnyCamVLA', c: 66.8, v: 53.8, k: 'prior' },
+    { n: 'π₀ + AnyCamVLA', c: 44.2, v: 15.6, k: 'prior' },
+    { n: 'π₀ + Spatial Forcing', c: 39.0, v: 15.7, k: 'prior' },
+    { n: 'GR00T N1.6 + Spatial Forcing', c: 68.7, v: 49.2, k: 'prior' },
+    { n: 'Cosmos-Policy', c: 58.2, v: 20.4, k: 'prior', label: 'Cosmos-Policy' },
+    { n: 'X-WAM', c: 78.5, v: 52.1, k: 'prior', label: 'X-WAM' },
+    { n: 'GR00T N1.6 + DreamGen', c: 69.2, v: 48.1, k: 'prior' },
+    { n: 'Diffusion Policy + ViCoL', c: 28.9, v: 31.1, k: 'ours', f: 'dp', label: 'Diffusion Policy + ViCoL' },
+    { n: 'π₀ + ViCoL', c: 51.7, v: 39.2, k: 'ours', f: 'pi0', label: 'π₀ + ViCoL' },
+    { n: 'GR00T N1.6 + ViCoL', c: 71.1, v: 60.3, k: 'ours', f: 'groot', label: 'GR00T N1.6 + ViCoL' }
+  ];
+  // Method animation (static/videos/method.mp4): when each stage starts, and a moment when its diagram is complete, in seconds.
+  const STEPS = [
+    { start: 0, full: 10.1 },
+    { start: 13.0, full: 18.7 },
+    { start: 20.95, full: 28.1 },
+    { start: 30.4, full: 35.9 }
+  ];
+  const EXTRA = { plate: ['novel', 'shaking', 'shaking', 'shaking'], mug: ['novel', 'novel', 'novel', 'shaking'], cap: ['novel', 'novel', 'novel', 'shaking'] };
+
+  /* ---------------- small helpers ---------------- */
+  const quote = t => '“' + t + '”';
+  function h(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function s(tag, attrs, parent) {
+    const n = document.createElementNS(SVGNS, tag);
+    if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function stext(parent, x, y, str, cls, anchor) {
+    const t = s('text', { x: x, y: y, class: cls, 'text-anchor': anchor || 'start' }, parent);
+    t.textContent = str;
+    return t;
+  }
+  const smooth = () => (reduceMotion ? 'auto' : 'smooth');
+
+  const live = h('div', 'sr-only');
+  live.setAttribute('aria-live', 'polite');
+  document.body.appendChild(live);
+  const announce = msg => { live.textContent = ''; window.setTimeout(() => { live.textContent = msg; }, 30); };
+
+  /* ---------------- videos that play while on screen ---------------- */
+  const autoVids = $$('video.auto');
+  function play(v) {
+    if (reduceMotion) return;
+    if (v.preload !== 'auto') v.preload = 'auto';
+    const p = v.play();
+    if (p && p.catch) p.catch(err => { if (err && err.name === 'NotAllowedError') v.controls = true; });
+  }
+  function swap(v, name) {
+    v.pause();
+    v.poster = 'static/posters/' + name + '.jpg';
+    v.src = 'static/videos/' + name + '.mp4';
+    if (v._inView) play(v);
+  }
+  const vio = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      const v = e.target;
+      v._inView = e.isIntersecting;
+      if (e.isIntersecting) play(v); else v.pause();
+    });
+  }, { threshold: 0.25 }) : null;
+  if (reduceMotion) autoVids.forEach(v => { v.controls = true; });
+  autoVids.forEach(v => { if (vio) vio.observe(v); else { v._inView = true; play(v); } });
+  document.addEventListener('visibilitychange', () => {
+    const all = autoVids.concat($('#step-video') || []);
+    if (document.hidden) all.forEach(v => v.pause());
+    else all.forEach(v => { if (v._inView) play(v); });
+  });
+
+  /* ---------------- segmented tabs ---------------- */
+  function tabs(root, onSelect) {
+    if (!root) return { mark() {} };
+    const btns = $$('[role="tab"]', root);
+    const mark = k => btns.forEach(b => {
+      const on = b.dataset.k === k;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    btns.forEach((b, i) => {
+      b.tabIndex = b.getAttribute('aria-selected') === 'true' ? 0 : -1;
+      b.addEventListener('click', () => { mark(b.dataset.k); onSelect(b.dataset.k); });
+      b.addEventListener('keydown', e => {
+        let j = -1;
+        if (e.key === 'ArrowRight') j = (i + 1) % btns.length;
+        else if (e.key === 'ArrowLeft') j = (i - 1 + btns.length) % btns.length;
+        else if (e.key === 'Home') j = 0;
+        else if (e.key === 'End') j = btns.length - 1;
+        if (j < 0) return;
+        e.preventDefault();
+        btns[j].focus();
+        btns[j].click();
+      });
+    });
+    return { mark };
+  }
+
+  /* ---------------- links that are not live yet ---------------- */
+  function setupConfig() {
+    const ax = $('#arxiv-link');
+    if (ax) {
+      if (CONFIG.arxivId) {
+        ax.href = 'https://arxiv.org/abs/' + encodeURIComponent(CONFIG.arxivId);
+        ax.target = '_blank';
+        ax.rel = 'noopener';
+        ax.removeAttribute('aria-disabled');
+        $('span', ax).textContent = 'arXiv';
+        ax.classList.add('primary');
+      } else {
+        ax.removeAttribute('href');
+        ax.setAttribute('role', 'link');
+        ax.title = 'The arXiv version is coming soon';
+      }
+    }
+    const code = $('#code-link');
+    if (code && /^https:\/\//.test(CONFIG.codeUrl)) {
+      code.href = CONFIG.codeUrl;
+      code.target = '_blank';
+      code.rel = 'noopener';
+      code.hidden = false;
+    }
+    const bib = $('#bibtex');
+    if (bib && CONFIG.arxivId) bib.textContent = bib.textContent.replace('{arXiv preprint}', '{arXiv preprint arXiv:' + CONFIG.arxivId + '}');
+    const note = $('#video-note');
+    if (note && CONFIG.youtubeId) {
+      const a = h('a', null, 'Watch it on YouTube');
+      a.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(CONFIG.youtubeId);
+      a.target = '_blank';
+      a.rel = 'noopener';
+      note.append(' ', a, '.');
+    }
+  }
+
+  /* ---------------- top navigation ---------------- */
+  function setupNav() {
+    const nl = $('.navlinks');
+    if (!nl) return;
+    const links = $$('a', nl);
+    const secs = links.map(a => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+    let cur = null;
+    let ticking = false;
+    function center(a) {
+      if (nl.scrollWidth <= nl.clientWidth + 1) return;
+      const d = a.getBoundingClientRect().left - nl.getBoundingClientRect().left;
+      nl.scrollTo({ left: nl.scrollLeft + d - (nl.clientWidth - a.offsetWidth) / 2, behavior: smooth() });
+    }
+    function update() {
+      ticking = false;
+      const line = window.innerHeight * 0.4;
+      let c = null;
+      secs.forEach(sec => { if (sec.getBoundingClientRect().top <= line) c = sec; });
+      const de = document.documentElement;
+      if (secs.length && window.innerHeight + window.scrollY >= de.scrollHeight - 4) c = secs[secs.length - 1];
+      if (c === cur) return;
+      cur = c;
+      links.forEach(a => {
+        if (c && a.getAttribute('href') === '#' + c.id) { a.setAttribute('aria-current', 'location'); center(a); }
+        else a.removeAttribute('aria-current');
+      });
+    }
+    window.addEventListener('scroll', () => { if (!ticking) { ticking = true; window.requestAnimationFrame(update); } }, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  }
+
+  /* ---------------- full video chapters ---------------- */
+  function setupChapters() {
+    const fv = $('#full-video');
+    const btns = $$('#chapters button');
+    if (!fv || !btns.length) return;
+    const ts = btns.map(b => parseFloat(b.dataset.t));
+    let cur = -1;
+    const mark = i => {
+      if (i === cur) return;
+      cur = i;
+      btns.forEach((b, j) => { if (j === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+    };
+    btns.forEach((b, i) => b.addEventListener('click', () => {
+      const t = ts[i];
+      const p = fv.play();
+      if (p && p.catch) p.catch(() => {});
+      if (fv.readyState >= 1) fv.currentTime = t;
+      else fv.addEventListener('loadedmetadata', () => { fv.currentTime = t; }, { once: true });
+      mark(i);
+      const r = fv.getBoundingClientRect();
+      if (r.top < 60 || r.bottom > window.innerHeight) fv.scrollIntoView({ behavior: smooth(), block: 'center' });
+    }));
+    fv.addEventListener('timeupdate', () => {
+      const t = fv.currentTime + 0.3;
+      let i = 0;
+      ts.forEach((x, j) => { if (x <= t) i = j; });
+      mark(i);
+    });
+  }
+
+  /* ---------------- overview video: muted autoplay while on screen, sound toggle ---------------- */
+  function setupOverview() {
+    const fv = $('#full-video');
+    const snd = $('#sound-toggle');
+    if (!fv) return;
+    fv.muted = true;
+    const sync = () => {
+      if (!snd) return;
+      const on = !fv.muted && fv.volume > 0;
+      snd.classList.toggle('on', on);
+      snd.setAttribute('aria-pressed', on ? 'true' : 'false');
+      snd.title = on ? 'Turn sound off' : 'Turn sound on';
+    };
+    if (snd) snd.addEventListener('click', () => {
+      const turnOn = fv.muted || fv.volume === 0;
+      if (turnOn) { if (fv.volume === 0) fv.volume = 1; fv.muted = false; } else fv.muted = true;
+      if (turnOn && fv.paused) { const p = fv.play(); if (p && p.catch) p.catch(() => {}); }
+      sync();
+    });
+    fv.addEventListener('volumechange', sync);
+    sync();
+    let userPaused = false, ourPause = false, inView = false;
+    fv.addEventListener('pause', () => {
+      if (!ourPause && !document.hidden && !fv.ended) userPaused = true;
+      ourPause = false;
+    });
+    fv.addEventListener('play', () => { userPaused = false; });
+    const saveData = navigator.connection && navigator.connection.saveData;
+    if (reduceMotion || saveData || !('IntersectionObserver' in window)) return;
+    const resume = () => { if (inView && fv.paused && !userPaused && !fv.ended) play(fv); };
+    new IntersectionObserver(entries => entries.forEach(e => {
+      inView = e.isIntersecting;
+      if (inView) resume();
+      else if (!fv.paused && fv.muted) { ourPause = true; fv.pause(); }
+    }), { threshold: 0.5 }).observe(fv);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
+  }
+
+  /* ---------------- world-model evaluation tables ---------------- */
+  function setupWmEval() {
+    const root = $('#wm-eval');
+    if (!root) return;
+    const panels = $$('[role="tabpanel"]', root);
+    const show = k => panels.forEach(p => { p.hidden = p.dataset.k !== k; });
+    tabs($('#wm-eval-tabs', root), show);
+    show('cosmos');
+  }
+
+  /* ---------------- world-model viewer ---------------- */
+  function setupWorldModel() {
+    const v = $('#wm-video');
+    if (!v) return;
+    tabs($('#wm-tabs'), k => {
+      swap(v, 'wm_' + k);
+      $('#wm-instr').textContent = quote(INSTR[k]);
+    });
+  }
+
+  /* ---------------- method animation with stage tabs ---------------- */
+  // One looping video builds the diagram stage by stage. The tab of the stage on screen is
+  // selected, its bar fills as the stage plays, and a click on a tab replays that stage.
+  function setupSteps() {
+    const root = $('#steps');
+    const sv = $('#step-video');
+    if (!root || !sv) return;
+    const btns = $$('[role="tab"]', root);
+    const bars = btns.map(b => $('.bar', b));
+    let idx = 0;
+    let raf = 0;
+    if (reduceMotion) sv.controls = true;
+    const stageAt = t => {
+      let k = 0;
+      STEPS.forEach((s, j) => { if (t >= s.start) k = j; });
+      return k;
+    };
+    function mark(k) {
+      idx = k;
+      btns.forEach((b, j) => {
+        b.setAttribute('aria-selected', j === k ? 'true' : 'false');
+        b.tabIndex = j === k ? 0 : -1;
+      });
+    }
+    function paint() {
+      if (sv.seeking) return;
+      const t = sv.currentTime || 0;
+      const k = stageAt(t);
+      if (k !== idx) mark(k);
+      const s = STEPS[k];
+      const end = k + 1 < STEPS.length ? STEPS[k + 1].start : (sv.duration || s.full + 2);
+      const f = reduceMotion ? 1 : Math.min(1, Math.max(0, (t - s.start) / (end - s.start)));
+      bars.forEach((bar, j) => { bar.style.transform = 'scaleX(' + (j === k ? f : 0) + ')'; });
+    }
+    const frame = () => { paint(); raf = sv.paused ? 0 : window.requestAnimationFrame(frame); };
+    sv.addEventListener('play', () => { if (!raf) raf = window.requestAnimationFrame(frame); });
+    sv.addEventListener('seeked', paint);
+    sv.addEventListener('timeupdate', () => { if (!raf) paint(); });
+    function seek(t) {
+      if (sv.readyState >= 1) { sv.currentTime = t; return; }
+      sv.preload = 'auto';
+      sv.addEventListener('loadedmetadata', () => { sv.currentTime = t; }, { once: true });
+      sv.load();
+    }
+    function go(k) {
+      mark(k);
+      bars.forEach((bar, j) => { bar.style.transform = 'scaleX(' + (j === k && reduceMotion ? 1 : 0) + ')'; });
+      if (reduceMotion) {
+        // No motion: show the finished diagram of the stage instead of replaying it.
+        sv.pause();
+        seek(STEPS[k].full);
+        return;
+      }
+      seek(STEPS[k].start);
+      if (sv._inView) play(sv);
+    }
+    if (reduceMotion) bars[0].style.transform = 'scaleX(1)';
+    btns.forEach((b, i) => {
+      b.addEventListener('click', () => go(i));
+      b.addEventListener('keydown', e => {
+        let j = -1;
+        if (e.key === 'ArrowRight') j = (i + 1) % btns.length;
+        else if (e.key === 'ArrowLeft') j = (i - 1 + btns.length) % btns.length;
+        else if (e.key === 'Home') j = 0;
+        else if (e.key === 'End') j = btns.length - 1;
+        if (j < 0) return;
+        e.preventDefault();
+        btns[j].focus();
+        btns[j].click();
+      });
+    });
+    if (vio) vio.observe(sv); else { sv._inView = true; play(sv); }
+  }
+
+  /* ---------------- real-robot explorer ---------------- */
+  function setupExplorer() {
+    const v = $('#rr-video');
+    if (!v) return () => {};
+    let task = 'plate';
+    let cond = 'shaking';
+    function update() {
+      swap(v, 'rr_' + task + '_' + cond);
+      $('#rr-side-title').textContent = TASK[task] + ', ' + COND_LOWER[cond];
+      $('#rr-instr').textContent = quote(INSTR[task]);
+      const [b, o] = RR[task][cond];
+      $('#rr-base').textContent = b + '%';
+      $('#rr-ours').textContent = o + '%';
+      $('#rr-base-bar').style.width = b + '%';
+      $('#rr-ours-bar').style.width = o + '%';
+    }
+    const tt = tabs($('#rr-task'), k => { task = k; update(); });
+    const tc = tabs($('#rr-cond'), k => { cond = k; update(); });
+    return (t, c) => {
+      task = t;
+      cond = c;
+      tt.mark(t);
+      tc.mark(c);
+      update();
+      const ex = $('#explorer');
+      if (ex) ex.scrollIntoView({ behavior: smooth(), block: 'start' });
+      announce('Now showing ' + TASK[t] + ', ' + COND_LOWER[c] + '.');
+    };
+  }
+
+  function setupExtras() {
+    const v = $('#ex-video');
+    const head = $('#ex-head');
+    if (!v || !head) return;
+    tabs($('#ex-tabs'), k => {
+      swap(v, 'ex_' + k);
+      head.textContent = '';
+      EXTRA[k].forEach(c => head.appendChild(h('div', c, c === 'novel' ? 'Novel view' : 'Shaking camera')));
+    });
+  }
+
+  /* ---------------- tooltip shared by all charts ---------------- */
+  const tip = h('div', 'tip');
+  tip.hidden = true;
+  tip.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(tip);
+  let clearActive = null;
+  function showTip(content, x, y) {
+    tip.replaceChildren(content);
+    tip.hidden = false;
+    const w = tip.offsetWidth;
+    const ht = tip.offsetHeight;
+    let left = x - w / 2;
+    let top = y - ht - 10;
+    if (top < 64) top = y + 22;
+    left = Math.max(8, Math.min(window.innerWidth - w - 8, left));
+    tip.style.left = Math.round(left) + 'px';
+    tip.style.top = Math.round(top) + 'px';
+  }
+  function hideTip() { tip.hidden = true; }
+  function tipNode(t) {
+    const f = document.createDocumentFragment();
+    if (t.title) f.appendChild(h('div', 'tt', t.title));
+    t.rows.forEach(r => {
+      const row = h('div', 'row');
+      if (r.k) row.appendChild(h('i', 'key ' + r.k));
+      row.appendChild(h('span', 'tv', r.v));
+      row.appendChild(h('span', 'tn', r.l));
+      f.appendChild(row);
+    });
+    if (t.foot) f.appendChild(h('div', 'tf', t.foot));
+    return f;
+  }
+  window.addEventListener('scroll', () => { if (clearActive) clearActive(); }, { passive: true });
+  document.addEventListener('pointerdown', e => {
+    if (clearActive && !(e.target.closest && e.target.closest('svg.chart'))) clearActive();
+  });
+
+  /* Hover, touch and keyboard for one chart. items: [{ marks, anchor: [x, y], tip, say, pick }] */
+  function interact(svg, items, hit, onActive) {
+    let active = -1;
+    let downType = 'mouse';
+    let downWasActive = false;
+    function set(i, fromKey) {
+      if (i === active && !fromKey) return;
+      active = i;
+      svg.classList.toggle('hovering', i >= 0);
+      items.forEach((it, j) => it.marks.forEach(mk => mk.classList.toggle('on', j === i)));
+      if (onActive) onActive(i);
+      if (i < 0) {
+        if (clearActive === clear) clearActive = null;
+        hideTip();
+        return;
+      }
+      clearActive = clear;
+      const it = items[i];
+      const r = svg.getBoundingClientRect();
+      showTip(tipNode(it.tip), r.left + it.anchor[0], r.top + it.anchor[1]);
+      if (fromKey) announce(it.say);
+    }
+    function clear() { set(-1, false); }
+    const at = e => {
+      const r = svg.getBoundingClientRect();
+      return hit(e.clientX - r.left, e.clientY - r.top);
+    };
+    svg.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') set(at(e), false); });
+    svg.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') set(-1, false); });
+    svg.addEventListener('pointerdown', e => {
+      downType = e.pointerType;
+      const i = at(e);
+      downWasActive = i >= 0 && i === active;
+    });
+    svg.addEventListener('click', e => {
+      const i = at(e);
+      if (i < 0) { set(-1, false); return; }
+      if (downType !== 'mouse' && !downWasActive) { set(i, false); return; }
+      if (items[i].pick) { set(-1, false); items[i].pick(); }
+    });
+    svg.addEventListener('focus', () => {
+      let kb = true;
+      try { kb = svg.matches(':focus-visible'); } catch (err) { kb = true; }
+      if (kb && active < 0) set(0, true);
+    });
+    svg.addEventListener('blur', () => set(-1, false));
+    svg.addEventListener('keydown', e => {
+      const n = items.length;
+      let j = -2;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') j = (active + 1 + n) % n;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') j = active < 0 ? n - 1 : (active - 1 + n) % n;
+      else if (e.key === 'Home') j = 0;
+      else if (e.key === 'End') j = n - 1;
+      else if (e.key === 'Escape') { set(-1, false); return; }
+      else if ((e.key === 'Enter' || e.key === ' ') && active >= 0 && items[active].pick) {
+        e.preventDefault();
+        const pick = items[active].pick;
+        set(-1, false);
+        pick();
+        return;
+      }
+      if (j > -2) { e.preventDefault(); set(j, true); }
+    });
+  }
+
+  /* ---------------- charts ---------------- */
+  const charts = [];
+  function chart(host, draw) {
+    const c = { host, w: 0 };
+    c.render = force => {
+      const W = Math.floor(host.clientWidth);
+      if (!W || (W === c.w && !force)) return;
+      c.w = W;
+      host.textContent = '';
+      draw(W);
+    };
+    charts.push(c);
+    c.render(true);
+    return c;
+  }
+  function barPath(x, y, w, ht) {
+    const r = Math.min(4, w / 2, ht);
+    return 'M' + x + ',' + (y + ht) + 'V' + (y + r) + 'A' + r + ',' + r + ' 0 0 1 ' + (x + r) + ',' + y +
+      'H' + (x + w - r) + 'A' + r + ',' + r + ' 0 0 1 ' + (x + w) + ',' + (y + r) + 'V' + (y + ht) + 'Z';
+  }
+
+  /* Grouped columns: imitation (grey) against ViCoL (purple) for each group. */
+  function barChart(host, o) {
+    chart(host, W => {
+      const H = o.height;
+      const m = { t: 22, r: 2, b: 30, l: 28 };
+      const pw = W - m.l - m.r;
+      const ph = H - m.t - m.b;
+      const base = m.t + ph;
+      const y = v => m.t + ph * (1 - v / o.yMax);
+      const svg = s('svg', { class: 'chart' + (o.groups[0].pick ? ' pickable' : ''), width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, tabindex: '0', role: 'group', 'aria-label': o.aria });
+      host.appendChild(svg);
+      s('rect', { x: 0, y: 0, width: W, height: H, class: 'hit' }, svg);
+      o.ticks.forEach(t => {
+        const yy = Math.round(y(t)) + 0.5;
+        if (t > 0) s('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: 'grid' }, svg);
+        stext(svg, m.l - 8, yy + 3.5, String(t), 'tick', 'end');
+      });
+      const n = o.groups.length;
+      const slot = pw / n;
+      const bw = Math.max(10, Math.min(o.bwMax || 24, Math.floor((slot - 20) / 2)));
+      const fmt = o.fmt || String;
+      const items = o.groups.map((g, i) => {
+        const cx = m.l + slot * (i + 0.5);
+        const marks = [];
+        [[g.b, 'base', cx - 1 - bw], [g.o, 'ours', cx + 1]].forEach(([v, k, x0]) => {
+          const top = y(v);
+          const ht = base - top;
+          if (ht >= 1) marks.push(s('path', { d: barPath(x0, top, bw, ht), class: 'mark bar ' + k }, svg));
+          stext(svg, x0 + bw / 2, top - 6, fmt(v), k === 'ours' ? 'val ours' : 'val', 'middle');
+        });
+        stext(svg, cx, base + 19, g.label, 'xlab', 'middle');
+        const gain = Math.round((g.o - g.b) * 10) / 10;
+        const lb = g.lb || 'GR00T N1.6 (imitation)';
+        const lo = g.lo || 'GR00T N1.6 + ViCoL';
+        return {
+          marks,
+          anchor: [cx, Math.min(y(g.b), y(g.o)) - 16],
+          tip: {
+            title: g.title,
+            rows: [{ k: 'base', v: fmt(g.b) + '%', l: lb }, { k: 'ours', v: fmt(g.o) + '%', l: lo }],
+            foot: '+' + (Number.isInteger(g.b) && Number.isInteger(g.o) ? String(gain) : gain.toFixed(1)) + ' points with ViCoL' + (g.pick ? '. Select to watch this episode.' : '')
+          },
+          say: g.title + ': ' + lb + ' ' + fmt(g.b) + ' percent, ' + lo + ' ' + fmt(g.o) + ' percent.' + (g.pick ? ' Press Enter to watch this episode.' : ''),
+          pick: g.pick
+        };
+      });
+      s('line', { x1: m.l, x2: W - m.r, y1: Math.round(base) + 0.5, y2: Math.round(base) + 0.5, class: 'baseline' }, svg);
+      interact(svg, items, (px, py) => {
+        if (px < m.l || px > W - m.r || py < 0 || py > H) return -1;
+        return Math.max(0, Math.min(n - 1, Math.floor((px - m.l) / slot)));
+      });
+    });
+  }
+
+  function panel(host, title, q) {
+    const p = h('div', 'panel');
+    p.appendChild(h('h3', null, title));
+    p.appendChild(h('p', 'q', q));
+    const plot = h('div', 'plot');
+    p.appendChild(plot);
+    host.appendChild(p);
+    return plot;
+  }
+
+  function setupRealCharts(pick) {
+    const host = $('#rr-bars');
+    if (host) {
+      TASKS.forEach(t => {
+        const plot = panel(host, TASK[t], quote(INSTR[t]));
+        barChart(plot, {
+          height: 212, yMax: 80, ticks: [0, 20, 40, 60, 80],
+          aria: 'Success rates on the ' + TASK[t].toLowerCase() + ' task for the three camera conditions. Use the arrow keys to read each condition and Enter to watch its episode.',
+          groups: CONDS.map(c => ({
+            label: c === 'shaking' ? 'Shaking' : COND[c],
+            b: RR[t][c][0], o: RR[t][c][1],
+            title: TASK[t] + ' · ' + COND[c],
+            pick: () => pick(t, c)
+          }))
+        });
+      });
+    }
+    const tb = $('#rr-table');
+    if (tb) TASKS.forEach(t => CONDS.forEach(c => {
+      const tr = document.createElement('tr');
+      [TASK[t], COND[c], RR[t][c][0] + '%', RR[t][c][1] + '%'].forEach(v => tr.appendChild(h('td', null, v)));
+      tb.appendChild(tr);
+    }));
+  }
+
+  function setupObjCharts() {
+    const host = $('#obj-bars');
+    if (!host) return;
+    OBJ.forEach(ob => {
+      const plot = panel(host, ob.title, ob.q);
+      barChart(plot, {
+        height: 200, yMax: 80, ticks: [0, 20, 40, 60, 80],
+        aria: 'Plate-task success with ' + ob.title.toLowerCase() + ', for the canonical camera and a novel view. Use the arrow keys to read each condition.',
+        groups: ob.groups.map(([lab, b, v]) => ({ label: lab, b, o: v, title: ob.short + ' · ' + lab }))
+      });
+    });
+  }
+
+  /* RoboCasa as grouped bars: imitation against ViCoL on each backbone, one panel per view. */
+  function setupSimBars() {
+    const host = $('#sim-bars');
+    if (!host) return;
+    const nets = [['dp', 'Diffusion Policy'], ['pi0', 'π₀'], ['groot', 'GR00T N1.6']];
+    const pair = f => [SIM.find(p => p.f === f && p.k === 'base'), SIM.find(p => p.f === f && p.k === 'ours')];
+    [['c', 'Canonical view', 'cameras at the training poses'], ['v', 'Random-6D novel view', 'all external cameras moved by a random 6-DoF offset']].forEach(([key, title, q]) => {
+      const plot = panel(host, title, q);
+      barChart(plot, {
+        height: 220, yMax: 80, ticks: [0, 20, 40, 60, 80], bwMax: 30, fmt: v => v.toFixed(1),
+        aria: 'RoboCasa success under the ' + title.toLowerCase() + ' for three backbones, imitation fine-tuning against ViCoL. Use the arrow keys to read each backbone.',
+        groups: nets.map(([f, name]) => {
+          const [b, o] = pair(f);
+          return { label: name, b: b[key], o: o[key], title: name + ' · ' + title, lb: name + ' (imitation)', lo: name + ' + ViCoL' };
+        })
+      });
+    });
+  }
+
+  /* RoboCasa: canonical against novel-view success, with arrows from imitation to ViCoL. */
+  function setupScatter() {
+    const host = $('#scatter');
+    if (!host) return;
+    const R = { ours: 6.5, base: 5, prior: 4.5 };
+    chart(host, W => {
+      const H = Math.round(Math.max(300, Math.min(450, W * 0.74)));
+      const m = { t: 10, r: 10, b: 46, l: 44 };
+      const pw = W - m.l - m.r;
+      const ph = H - m.t - m.b;
+      const X = [10, 85];
+      const Y = [0, 70];
+      const sx = v => m.l + (v - X[0]) / (X[1] - X[0]) * pw;
+      const sy = v => m.t + (1 - (v - Y[0]) / (Y[1] - Y[0])) * ph;
+      const svg = s('svg', { class: 'chart', width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, tabindex: '0', role: 'group',
+        'aria-label': 'Scatter plot of canonical-view against novel-view success for 17 policies on RoboCasa. Use the arrow keys to read each policy.' });
+      host.appendChild(svg);
+      const defs = s('defs', null, svg);
+      const mk = s('marker', { id: 'vicol-arrow', viewBox: '0 0 10 10', refX: '8.5', refY: '5', markerWidth: '5.5', markerHeight: '5.5', orient: 'auto' }, defs);
+      s('path', { d: 'M0,0 L10,5 L0,10 Z', class: 'arrowhead' }, mk);
+      s('rect', { x: 0, y: 0, width: W, height: H, class: 'hit' }, svg);
+
+      [20, 40, 60, 80].forEach(t => {
+        const xx = Math.round(sx(t)) + 0.5;
+        s('line', { x1: xx, x2: xx, y1: m.t, y2: m.t + ph, class: 'grid' }, svg);
+        stext(svg, xx, m.t + ph + 17, String(t), 'tick', 'middle');
+      });
+      [0, 20, 40, 60].forEach(t => {
+        const yy = Math.round(sy(t)) + 0.5;
+        s('line', { x1: m.l, x2: W - m.r, y1: yy, y2: yy, class: t === 0 ? 'baseline' : 'grid' }, svg);
+        stext(svg, m.l - 8, yy + 3.5, String(t), 'tick', 'end');
+      });
+      stext(svg, m.l + pw / 2, H - 6, 'Canonical view success (%)', 'axis-title', 'middle');
+      const yt = stext(svg, 0, 0, 'Novel view success (%)', 'axis-title', 'middle');
+      yt.setAttribute('transform', 'translate(12,' + (m.t + ph / 2) + ') rotate(-90)');
+
+      // y = x: no drop from the canonical to the novel view
+      s('line', { x1: sx(10), y1: sy(10), x2: sx(70), y2: sy(70), class: 'diag' }, svg);
+
+      const pts = SIM.map(p => [sx(p.c), sy(p.v)]);
+      const placed = [];
+
+      // arrows from imitation to ViCoL on the same backbone
+      const obstacles = [];
+      ['dp', 'pi0', 'groot'].forEach(f => {
+        const bi = SIM.findIndex(p => p.f === f && p.k === 'base');
+        const oi = SIM.findIndex(p => p.f === f && p.k === 'ours');
+        const [x0, y0] = pts[bi];
+        const [x1, y1] = pts[oi];
+        const L = Math.hypot(x1 - x0, y1 - y0);
+        if (L < R.base + R.ours + 10) return;
+        const ux = (x1 - x0) / L;
+        const uy = (y1 - y0) / L;
+        const a = [x0 + ux * (R.base + 3), y0 + uy * (R.base + 3)];
+        const b = [x1 - ux * (R.ours + 3.5), y1 - uy * (R.ours + 3.5)];
+        s('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'arrow', 'marker-end': 'url(#vicol-arrow)' }, svg);
+        for (let d = 0; d <= 1; d += 8 / L) {
+          const px = a[0] + (b[0] - a[0]) * d;
+          const py = a[1] + (b[1] - a[1]) * d;
+          obstacles.push([px - 2, py - 2, px + 2, py + 2]);
+        }
+      });
+
+      const circles = [];
+      ['prior', 'base', 'ours'].forEach(kind => SIM.forEach((p, i) => {
+        if (p.k !== kind) return;
+        circles[i] = s('circle', { cx: pts[i][0], cy: pts[i][1], r: R[p.k], class: 'mark pt ' + p.k }, svg);
+      }));
+      SIM.forEach((p, i) => {
+        const r = R[p.k] + 3;
+        obstacles.push([pts[i][0] - r, pts[i][1] - r, pts[i][0] + r, pts[i][1] + r]);
+      });
+
+      // direct labels: every ViCoL point, plus two prior methods when there is room
+      // labels may run into the left margin, but never over a tick label or the axis title
+      [0, 20, 40, 60].forEach(t => { const yy = sy(t); obstacles.push([m.l - 30, yy - 9, m.l - 4, yy + 5]); });
+      obstacles.push([0, m.t + ph / 2 - 75, 20, m.t + ph / 2 + 75]);
+      const inside = b => b[0] >= 2 && b[2] <= W - 1 && b[1] >= m.t && b[3] <= m.t + ph - 2;
+      const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+      SIM.map((p, i) => i).filter(i => SIM[i].label)
+        .sort((a, b) => (SIM[a].k === 'ours' ? 0 : 1) - (SIM[b].k === 'ours' ? 0 : 1))
+        .forEach(i => {
+          const p = SIM[i];
+          const t = stext(svg, 0, 0, p.label, p.k === 'ours' ? 'lab' : 'lab2', 'start');
+          const bb = t.getBBox();
+          const w = bb.width;
+          const ht = bb.height;
+          const [x, y] = pts[i];
+          const g = R[p.k] + 5;
+          const cands = [
+            [x + g, y - ht / 2], [x - g - w, y - ht / 2], [x - w / 2, y - g - ht], [x - w / 2, y + g],
+            [x + g - 3, y - g - ht + 3], [x - g - w + 3, y - g - ht + 3], [x + g - 3, y + g - 3], [x - g - w + 3, y + g - 3]
+          ];
+          let best = null;
+          let score = Infinity;
+          cands.forEach((cd, ci) => {
+            const box = [cd[0], cd[1], cd[0] + w, cd[1] + ht];
+            if (!inside(box)) return;
+            let sc = ci * 0.01;
+            obstacles.forEach(ob => { sc += overlap(box, ob); });
+            placed.forEach(ob => { sc += 2 * overlap(box, ob); });
+            if (sc < score) { score = sc; best = box; }
+          });
+          if (!best || (p.k !== 'ours' && score >= 1)) { t.remove(); return; }
+          t.setAttribute('x', best[0] - bb.x);
+          t.setAttribute('y', best[1] - bb.y);
+          placed.push(best);
+        });
+
+      const ring = s('circle', { r: 0, class: 'ring' }, svg);
+      ring.style.display = 'none';
+      const order = SIM.map((p, i) => i).sort((a, b) => SIM[a].c - SIM[b].c);
+      const fam = f => SIM.find(p => p.f === f && p.k === 'base');
+      const items = order.map(i => {
+        const p = SIM[i];
+        let foot = '';
+        if (p.k === 'ours') foot = '+' + (p.v - fam(p.f).v).toFixed(1) + ' points over imitation under the novel view';
+        else if (p.k === 'base') foot = 'Imitation fine-tuning on the same two training views';
+        return {
+          marks: [circles[i]],
+          anchor: [pts[i][0], pts[i][1] - R[p.k] - 4],
+          tip: { title: p.n, rows: [{ v: p.v.toFixed(1) + '%', l: 'Random-6D novel view' }, { v: p.c.toFixed(1) + '%', l: 'canonical view' }], foot },
+          say: p.n + ': ' + p.v.toFixed(1) + ' percent under the novel view, ' + p.c.toFixed(1) + ' percent under the canonical view.'
+        };
+      });
+      interact(svg, items, (px, py) => {
+        let bi = -1;
+        let bd = 30 * 30;
+        order.forEach((i, j) => {
+          const dx = pts[i][0] - px;
+          const dy = pts[i][1] - py;
+          const d = dx * dx + dy * dy;
+          if (d < bd) { bd = d; bi = j; }
+        });
+        return bi;
+      }, j => {
+        if (j < 0) { ring.style.display = 'none'; return; }
+        const i = order[j];
+        ring.setAttribute('cx', pts[i][0]);
+        ring.setAttribute('cy', pts[i][1]);
+        ring.setAttribute('r', R[SIM[i].k] + 4);
+        ring.style.display = '';
+      });
+    });
+  }
+
+  /* ---------------- BibTeX copy ---------------- */
+  function setupCopy() {
+    const btn = $('#copy-bib');
+    const code = $('#bibtex');
+    if (!btn || !code) return;
+    const label = $('span', btn);
+    let timer = 0;
+    const done = msg => {
+      label.textContent = msg;
+      announce(msg === 'Copied' ? 'BibTeX copied' : 'BibTeX selected');
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { label.textContent = 'Copy'; }, 1800);
+    };
+    function fallback() {
+      const ta = document.createElement('textarea');
+      ta.value = code.textContent;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+      ta.remove();
+      if (ok) { done('Copied'); return; }
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      done('Selected');
+    }
+    btn.addEventListener('click', () => {
+      const txt = code.textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => done('Copied'), fallback);
+      else fallback();
+    });
+  }
+
+  /* ---------------- start ---------------- */
+  setupConfig();
+  setupNav();
+  setupChapters();
+  setupOverview();
+  setupWorldModel();
+  setupWmEval();
+  setupSteps();
+  const pick = setupExplorer();
+  setupExtras();
+  setupRealCharts(pick);
+  setupObjCharts();
+  setupScatter();
+  setupSimBars();
+  setupCopy();
+
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(entries => entries.forEach(e => {
+      const c = charts.find(x => x.host === e.target);
+      if (c) c.render(false);
+    }));
+    charts.forEach(c => ro.observe(c.host));
+  } else {
+    window.addEventListener('resize', () => charts.forEach(c => c.render(false)));
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => charts.forEach(c => c.render(true)));
+})();
+</script>
+</body>
+</html>
