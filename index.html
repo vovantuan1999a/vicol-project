@@ -557,7 +557,8 @@ section.block > .wrap > h2 { text-align: center; margin-inline: auto; font-size:
 @media (max-width: 860px) { .explorer .stage { grid-template-columns: minmax(0, 1fr); } }
 .explorer .caption { text-align: left; margin-left: 0; }
 
-#simulation .chart-legend { justify-content: center; margin-top: 1.5rem; }
+#simulation .chart-legend, #libero-plus .chart-legend { justify-content: center; margin-top: 1.5rem; }
+#libero-plus .small-multiples + .caption { margin-top: 0.75rem; }
 .small-multiples.two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 640px) { .small-multiples.two-up { grid-template-columns: minmax(0, 1fr); } }
 
@@ -622,6 +623,18 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
 .wmtbl td.ours, .wmtbl thead th.ours { background: var(--vicol-wash); }
 .wmtbl thead th.ours { color: var(--vicol-deep); }
 .wmtbl .dir { margin-left: 0.2rem; color: var(--ink-3); }
+
+/* LIBERO-Plus table: wider than the reading column, policy names stay in view while it scrolls on phones */
+details.more.wide { max-width: var(--media); }
+.lptbl { font-size: 0.86rem; }
+.lptbl th, .lptbl td { padding: 0.45rem 0.5rem; }
+.lptbl td .gain { font-size: 0.78rem; margin-left: 0.25rem; }
+.lptbl th:first-child, .lptbl td:first-child { position: sticky; left: 0; z-index: 1; background: var(--paper); white-space: normal; min-width: 8.5rem; max-width: 12rem; }
+.lptbl thead th:first-child { background: var(--wash); }
+.lptbl tr.ours td:first-child { background: var(--vicol-wash); }
+.lptbl tr.sect td { position: static; max-width: none; }
+.lptbl tr.sect td span { position: sticky; left: 0.5rem; display: inline-block; white-space: normal; max-width: min(84vw, 44rem); }
+@media (max-width: 640px) { .lptbl th:first-child, .lptbl td:first-child { min-width: 7.5rem; max-width: 9rem; } }
 </style>
 </head>
 <body>
@@ -940,6 +953,48 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
   </div>
 </section>
 
+<section class="block" id="libero-plus" aria-labelledby="lp-title">
+  <div class="wrap">
+    <h2 id="lp-title">Robustness beyond the camera</h2>
+    <div class="read">
+      <p>A natural concern is that ViCoL helps only when the camera moves. A camera change is one case of a broader problem, where the policy receives different inputs while the task stays the same. <a href="https://arxiv.org/abs/2510.13626" target="_blank" rel="noopener">LIBERO-Plus</a> tests seven kinds of change on 10,030 test tasks, none of them in the training data. Its training data already cover camera, lighting, background and sensor-noise changes, and ViCoL sees no data that imitation does not, so any gain is robustness beyond what the data gives.</p>
+      <p><strong>ViCoL raises success under all seven kinds of change, on both backbones.</strong> The largest gains come under a camera change and sensor noise, where the input changes but what the action must do to the scene does not. With ViCoL, GR00T N1.6 reaches the highest success of all compared policies on every kind of change, above even a baseline trained on 22,400 perturbed trajectories. Imitation alone stays below that baseline on six of the seven, so on those six, ViCoL is what lifts GR00T N1.6 to the top.</p>
+    </div>
+    <div class="chart-legend" aria-hidden="true"><span><i style="background:var(--base)"></i>Imitation fine-tuning</span><span><i style="background:var(--vicol)"></i>+ ViCoL</span></div>
+    <div class="small-multiples two-up" id="lp-bars"></div>
+    <p class="caption">Success rate (%) under each kind of change. The right column gives the gain in points with ViCoL.</p>
+    <details class="more wide">
+      <summary>Show the full LIBERO-Plus comparison</summary>
+      <div class="tablewrap">
+        <table class="lptbl" aria-label="LIBERO-Plus success rates under seven kinds of change">
+          <thead><tr><th>Policy</th><th>Camera</th><th>Robot</th><th>Language</th><th>Light</th><th>Background</th><th>Noise</th><th>Layout</th><th>Total</th></tr></thead>
+          <tbody>
+            <tr class="sect"><td colspan="9"><span>Fine-tuned on the original LIBERO suites, as reported by LIBERO-Plus except GR00T N1.6</span></td></tr>
+            <tr><td>OpenVLA</td><td>0.8</td><td>3.5</td><td>23.0</td><td>8.1</td><td>34.8</td><td>15.2</td><td>28.5</td><td>15.6</td></tr>
+            <tr><td>OpenVLA-OFT</td><td>56.4</td><td>31.9</td><td>79.5</td><td>88.7</td><td>93.3</td><td>75.8</td><td>74.2</td><td>69.6</td></tr>
+            <tr><td>OpenVLA-OFT<sub>w</sub></td><td>10.4</td><td>38.7</td><td>70.5</td><td>76.8</td><td>93.6</td><td>49.9</td><td>69.9</td><td>55.8</td></tr>
+            <tr><td>OpenVLA-OFT<sub>m</sub></td><td>55.6</td><td>21.7</td><td>81.0</td><td>92.7</td><td>91.0</td><td>78.6</td><td>68.7</td><td>67.9</td></tr>
+            <tr><td>NORA</td><td>2.2</td><td>37.0</td><td>65.1</td><td>45.7</td><td>58.6</td><td>12.8</td><td>62.1</td><td>39.0</td></tr>
+            <tr><td>WorldVLA</td><td>0.1</td><td>27.9</td><td>41.6</td><td>43.7</td><td>17.1</td><td>10.9</td><td>38.0</td><td>25.0</td></tr>
+            <tr><td>UniVLA</td><td>1.8</td><td>46.2</td><td>69.6</td><td>69.0</td><td>81.0</td><td>21.2</td><td>31.9</td><td>42.9</td></tr>
+            <tr><td>&pi;<sub>0</sub></td><td>13.8</td><td>6.0</td><td>58.8</td><td>85.0</td><td>81.4</td><td>79.0</td><td>68.9</td><td>53.6</td></tr>
+            <tr><td>&pi;<sub>0</sub>-FAST</td><td>65.1</td><td>21.6</td><td>61.0</td><td>73.2</td><td>73.2</td><td>74.4</td><td>68.8</td><td>61.6</td></tr>
+            <tr><td>RIPT-VLA</td><td>55.2</td><td>31.2</td><td>77.6</td><td>88.4</td><td>91.6</td><td>73.5</td><td>74.2</td><td>68.4</td></tr>
+            <tr><td>GR00T N1.6</td><td>61.4</td><td>32.4</td><td>75.9</td><td>83.9</td><td>81.7</td><td>71.4</td><td>72.9</td><td>67.2</td></tr>
+            <tr><td>OpenVLA-OFT<sub>m</sub> + PT</td><td>92.8</td><td>30.3</td><td>85.8</td><td>94.9</td><td>93.9</td><td>89.3</td><td>77.6</td><td>79.5</td></tr>
+            <tr class="sect"><td colspan="9"><span>Imitation and ViCoL on the same training views of LIBERO-Plus</span></td></tr>
+            <tr><td>&pi;<sub>0</sub> + imitation fine-tuning</td><td>19.4</td><td>5.5</td><td>58.9</td><td>85.8</td><td>84.5</td><td>16.9</td><td>70.2</td><td>45.2</td></tr>
+            <tr class="ours"><td>&pi;<sub>0</sub> + ViCoL</td><td>37.8<span class="gain">+18.4</span></td><td>10.1<span class="gain">+4.6</span></td><td>65.7<span class="gain">+6.8</span></td><td>91.8<span class="gain">+6.0</span></td><td>90.2<span class="gain">+5.8</span></td><td>32.7<span class="gain">+15.8</span></td><td>75.2<span class="gain">+5.0</span></td><td>54.4<span class="gain">+9.3</span></td></tr>
+            <tr><td>GR00T N1.6 + imitation fine-tuning</td><td>79.9</td><td>83.4</td><td>83.3</td><td>93.1</td><td>92.2</td><td>83.0</td><td>70.2</td><td>82.8</td></tr>
+            <tr class="ours"><td>GR00T N1.6 + ViCoL</td><td class="best">93.9<span class="gain">+14.0</span></td><td class="best">89.9<span class="gain">+6.5</span></td><td class="best">86.8<span class="gain">+3.5</span></td><td class="best">96.1<span class="gain">+3.0</span></td><td class="best">97.8<span class="gain">+5.6</span></td><td class="best">93.2<span class="gain">+10.2</span></td><td class="best">79.9<span class="gain">+9.7</span></td><td class="best">90.6<span class="gain">+7.8</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">Success rates (%) on the 10,030 test tasks of LIBERO-Plus, none of them in the training data. OFT<sub>w</sub> sees only the third-person view, OFT<sub>m</sub> is trained on all four LIBERO suites, and PT is the perturbation training of LIBERO-Plus on 22,400 perturbed trajectories. Robot: initial state of the robot. Noise: sensor noise. Layout: object layout. Purple: change in points over imitation fine-tuning on the same data. Bold: best per column.</p>
+    </details>
+  </div>
+</section>
+
 <section class="block" id="citation" aria-labelledby="bibtex-title">
   <div class="wrap">
     <h2 id="bibtex-title">BibTeX</h2>
@@ -1026,6 +1081,16 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
     { n: 'π₀ + ViCoL', c: 51.7, v: 39.2, k: 'ours', f: 'pi0', label: 'π₀ + ViCoL' },
     { n: 'GR00T N1.6 + ViCoL', c: 71.1, v: 60.3, k: 'ours', f: 'groot', label: 'GR00T N1.6 + ViCoL' }
   ];
+  // LIBERO-Plus, 10,030 test tasks: success (%) under each kind of change with imitation fine-tuning (b) and ViCoL (o),
+  // the paper's gain in points (g, computed from the task counts) and the total over all tasks [imitation, ViCoL].
+  const LP_TYPES = [['Camera', 'Camera'], ['Robot state', 'Robot initial state'], ['Language', 'Language'], ['Light', 'Light'],
+    ['Background', 'Background'], ['Sensor noise', 'Sensor noise'], ['Layout', 'Object layout']];
+  const LP = {
+    pi0: { name: 'π₀', b: [19.4, 5.5, 58.9, 85.8, 84.5, 16.9, 70.2], o: [37.8, 10.1, 65.7, 91.8, 90.2, 32.7, 75.2],
+      g: [18.4, 4.6, 6.8, 6.0, 5.8, 15.8, 5.0], total: [45.2, 54.4] },
+    groot: { name: 'GR00T N1.6', b: [79.9, 83.4, 83.3, 93.1, 92.2, 83.0, 70.2], o: [93.9, 89.9, 86.8, 96.1, 97.8, 93.2, 79.9],
+      g: [14.0, 6.5, 3.5, 3.0, 5.6, 10.2, 9.7], total: [82.8, 90.6] }
+  };
   // Method animation (static/videos/method.mp4): when each stage starts, and a moment when its diagram is complete, in seconds.
   const STEPS = [
     { start: 0, full: 10.1 },
@@ -1565,6 +1630,64 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
     });
   }
 
+  function hbarPath(x, y, w, ht) {
+    const r = Math.min(4, ht / 2, w);
+    return 'M' + x + ',' + y + 'H' + (x + w - r) + 'A' + r + ',' + r + ' 0 0 1 ' + (x + w) + ',' + (y + r) +
+      'V' + (y + ht - r) + 'A' + r + ',' + r + ' 0 0 1 ' + (x + w - r) + ',' + (y + ht) + 'H' + x + 'Z';
+  }
+
+  /* Paired horizontal bars: imitation (grey) over ViCoL (purple) in each row, with the gain in points at the right. */
+  function hbarChart(host, o) {
+    chart(host, W => {
+      const n = o.rows.length;
+      const rh = 30;
+      const bh = 8;
+      const labW = Math.min(o.labW || 92, Math.round(W * 0.32));
+      const gainW = 46;
+      const m = { t: 22, r: 2, b: 36 };
+      const x0 = labW;
+      const x1 = W - m.r - gainW;
+      const yEnd = m.t + n * rh;
+      const H = yEnd + m.b;
+      const x = v => x0 + (x1 - x0) * v / 100;
+      const svg = s('svg', { class: 'chart', width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, tabindex: '0', role: 'group', 'aria-label': o.aria });
+      host.appendChild(svg);
+      s('rect', { x: 0, y: 0, width: W, height: H, class: 'hit' }, svg);
+      [0, 25, 50, 75, 100].forEach(t => {
+        const xx = Math.round(x(t)) + 0.5;
+        s('line', { x1: xx, x2: xx, y1: m.t - 6, y2: yEnd, class: t === 0 ? 'baseline' : 'grid' }, svg);
+        stext(svg, xx, yEnd + 16, String(t), 'tick', 'middle');
+      });
+      stext(svg, (x0 + x1) / 2, H - 3, 'Success (%)', 'axis-title', 'middle');
+      stext(svg, W - m.r, m.t - 9, 'Gain', 'tick', 'end');
+      const items = o.rows.map((r, i) => {
+        const y0 = m.t + i * rh;
+        const yb = y0 + (rh - 2 * bh - 2) / 2;
+        const marks = [];
+        [[r.b, 'base', yb], [r.o, 'ours', yb + bh + 2]].forEach(([v, k, yy]) => {
+          const w = x(v) - x0;
+          if (w >= 1) marks.push(s('path', { d: hbarPath(x0, yy, w, bh), class: 'mark bar ' + k }, svg));
+        });
+        stext(svg, x0 - 10, y0 + rh / 2 + 4, r.label, 'xlab', 'end');
+        stext(svg, W - m.r, y0 + rh / 2 + 4, '+' + r.g.toFixed(1), 'val ours', 'end');
+        return {
+          marks,
+          anchor: [x(Math.max(r.b, r.o)), y0 + 2],
+          tip: {
+            title: r.title,
+            rows: [{ k: 'base', v: r.b.toFixed(1) + '%', l: o.lb }, { k: 'ours', v: r.o.toFixed(1) + '%', l: o.lo }],
+            foot: '+' + r.g.toFixed(1) + ' points with ViCoL'
+          },
+          say: r.title + ': ' + o.lb + ' ' + r.b.toFixed(1) + ' percent, ' + o.lo + ' ' + r.o.toFixed(1) + ' percent, ' + r.g.toFixed(1) + ' points more with ViCoL.'
+        };
+      });
+      interact(svg, items, (px, py) => {
+        if (px < 0 || px > W || py < m.t || py >= yEnd) return -1;
+        return Math.min(n - 1, Math.floor((py - m.t) / rh));
+      });
+    });
+  }
+
   function panel(host, title, q) {
     const p = h('div', 'panel');
     p.appendChild(h('h3', null, title));
@@ -1628,6 +1751,22 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
           const [b, o] = pair(f);
           return { label: name, b: b[key], o: o[key], title: name + ' · ' + title, lb: name + ' (imitation)', lo: name + ' + ViCoL' };
         })
+      });
+    });
+  }
+
+  /* LIBERO-Plus: imitation against ViCoL under each kind of change, one panel per backbone. */
+  function setupLiberoBars() {
+    const host = $('#lp-bars');
+    if (!host) return;
+    ['pi0', 'groot'].forEach(f => {
+      const d = LP[f];
+      const plot = panel(host, d.name, 'all 10,030 tasks: ' + d.total[0].toFixed(1) + '% → ' + d.total[1].toFixed(1) + '%');
+      hbarChart(plot, {
+        aria: 'LIBERO-Plus success of ' + d.name + ' under seven kinds of change, imitation fine-tuning against ViCoL. Use the arrow keys to read each kind of change.',
+        lb: d.name + ' (imitation)',
+        lo: d.name + ' + ViCoL',
+        rows: LP_TYPES.map(([label, full], i) => ({ label, title: full + ' · ' + d.name, b: d.b[i], o: d.o[i], g: d.g[i] }))
       });
     });
   }
@@ -1830,6 +1969,7 @@ section.block .card h2 { margin: 0; max-width: none; text-align: left; font-weig
   setupObjCharts();
   setupScatter();
   setupSimBars();
+  setupLiberoBars();
   setupCopy();
 
   if ('ResizeObserver' in window) {
